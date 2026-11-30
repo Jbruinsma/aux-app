@@ -78,6 +78,7 @@
                 <span v-else class="song-art" aria-hidden="true"></span>
                 <div class="song-text">
                   <span class="song-title">{{ piece.name }}</span>
+                  <span v-if="typeof piece.playCount === 'number'" class="song-artist">{{ piece.playCount === 1 ? '1 play' : `${piece.playCount} plays` }}</span>
                   <router-link
                     v-if="piece.artistSummary?.artistName && piece.artistSummary.artistId"
                     class="song-artist artist-link"

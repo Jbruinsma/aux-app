@@ -204,6 +204,7 @@
                 </span>
                 <span class="track-text">
                   <span class="track-name">{{ track.name }}</span>
+                  <span v-if="typeof track.playCount === 'number'" class="track-artist">{{ track.playCount === 1 ? '1 play' : `${track.playCount} plays` }}</span>
                   <span v-if="artistName(track) || !isAvailable(track)" class="track-artist">
                     <span v-if="!isAvailable(track)" class="unavailable-label">UNAVAILABLE</span>
                     <span v-if="artistName(track)" class="artist-name" :class="{ 'artist-inline': track.artistSummary?.artistId }">{{ artistName(track) }}</span>

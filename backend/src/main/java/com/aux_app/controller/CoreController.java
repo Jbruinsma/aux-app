@@ -223,7 +223,8 @@ public class CoreController {
                                             m.getArtistName(),
                                             m.getArtistPfpUrl()
                                     ),
-                                    TagRepository.split(m.getTags())
+                                    TagRepository.split(m.getTags()),
+                                    m.getPlayCount()
                                     )
                             ).toList());
             case PLAYLISTS -> new SearchEntity<>(

@@ -20,6 +20,7 @@ public interface PlayEventRepository extends JpaRepository<PlayEventEntity, Stri
     // no playlist or the user can no longer see it (made private, or they were removed). Null if nothing qualifies.
     @Query(value = """
             SELECT mp.public_id AS musicPieceId, mp.name AS name, mp.cover_url AS coverUrl,
+                   """ + MusicPieceRepository.PLAY_COUNT + ", " + """
                    a.public_id AS artistId, a.artist_name AS artistName, a.artist_pfp_url AS artistPfpUrl,
                    u.public_id AS uploaderId, u.username AS uploaderUsername, u.profile_picture_url AS uploaderPfpUrl,
                    CAST(mp.is_public AS INTEGER) AS isPublic, CASE WHEN f.user_id IS NOT NULL THEN 1 ELSE 0 END AS isFavorite,
@@ -70,6 +71,7 @@ public interface PlayEventRepository extends JpaRepository<PlayEventEntity, Stri
                 WHERE pe.user_id = :ownerId
             )
             SELECT mp.public_id AS musicPieceId, mp.name AS name, mp.cover_url AS coverUrl,
+                   """ + MusicPieceRepository.PLAY_COUNT + ", " + """
                    a.public_id AS artistId, a.artist_name AS artistName, a.artist_pfp_url AS artistPfpUrl,
                    u.public_id AS uploaderId, u.username AS uploaderUsername, u.profile_picture_url AS uploaderPfpUrl,
                    CAST(mp.is_public AS INTEGER) AS isPublic, CASE WHEN f.user_id IS NOT NULL THEN 1 ELSE 0 END AS isFavorite,
@@ -105,6 +107,7 @@ public interface PlayEventRepository extends JpaRepository<PlayEventEntity, Stri
                                           @Param("limit") int limit);
 
     interface LastPlaybackRow {
+        long getPlayCount();
         String getMusicPieceId();
         String getName();
         String getCoverUrl();

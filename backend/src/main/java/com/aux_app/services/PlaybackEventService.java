@@ -104,7 +104,8 @@ public class PlaybackEventService {
                         TagRepository.split(row.getTags()),
                         row.getIsPublic() == 1,
                         row.getIsFavorite() == 1,
-                        true // findLastPlayback and findRecentPlays only return pieces the user (or viewer) can play
+                        true, // Playback history only returns playable pieces
+                        row.getPlayCount()
                 ),
                 row.getPlaylistId().isEmpty() ? null : row.getPlaylistId(),
                 row.getPlaylistOwnerUsername().isEmpty() ? null : row.getPlaylistOwnerUsername(),

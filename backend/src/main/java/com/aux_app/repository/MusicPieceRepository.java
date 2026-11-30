@@ -30,11 +30,28 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
             """, nativeQuery = true)
     List<MusicPieceOverviewRow> findUploadRows(@Param("userId") String userId);
 
+    default List<MusicPieceOverview> findProfileUploads(String ownerId, String userId, int limit, int offset) {
+        return findProfileUploadRows(ownerId, userId, limit, offset).stream()
+                .map(MusicPieceRepository::toOverview).toList();
+    }
+
+    @Query(value = OVERVIEW_COLUMNS + """
+            WHERE mp.uploader_user_id = :ownerId
+              AND (mp.is_public = 1 OR mp.uploader_user_id = :userId)
+            ORDER BY mp.created_at DESC, mp.music_piece_id
+            LIMIT :limit OFFSET :offset
+            """, nativeQuery = true)
+    List<MusicPieceOverviewRow> findProfileUploadRows(@Param("ownerId") String ownerId, @Param("userId") String userId,
+                                                       @Param("limit") int limit, @Param("offset") int offset);
+
+    String PLAY_COUNT = "(SELECT COUNT(*) FROM play_events pe WHERE pe.music_piece_id = mp.music_piece_id) AS playCount";
+
     // Search by piece or artist name. `pattern` is a LIKE pattern (caller escapes %, _ and \\).
     // Artist names are matched once in the subquery, not by joining every piece to its artist first.
     // Private pieces only show up for their uploader (`userId` may be null).
     @Query(value = """
             SELECT mp.public_id AS musicPieceId, mp.name AS name, mp.cover_url AS coverUrl,
+                   """ + PLAY_COUNT + ", " + """
                    a.public_id AS artistId, a.artist_name AS artistName, a.artist_pfp_url AS artistPfpUrl,
                    """ + TagRepository.PIECE_TAGS + """
              AS tags
@@ -80,12 +97,14 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
                 TagRepository.split(row.getTags()),
                 Integer.valueOf(1).equals(row.getIsPublic()),
                 Integer.valueOf(1).equals(row.getIsFavorite()),
-                true);
+                true,
+                row.getPlayCount());
     }
 
     // Shared by findOverviewRows and findUploadRows; `userId` is for isFavorite. Append the WHERE clause
     String OVERVIEW_COLUMNS = """
             SELECT mp.public_id AS musicPieceId, mp.name AS name, mp.cover_url AS coverUrl,
+                   """ + PLAY_COUNT + ", " + """
                    a.public_id AS artistId, a.artist_name AS artistName, a.artist_pfp_url AS artistPfpUrl,
                    u.public_id AS uploaderId, u.username AS uploaderUsername, u.profile_picture_url AS uploaderPfpUrl,
                    CAST(mp.is_public AS INTEGER) AS isPublic, (uft.user_id IS NOT NULL) AS isFavorite,
@@ -115,7 +134,7 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
             WHERE mp.artist_id = :artistId AND (mp.is_public = 1 OR mp.uploader_user_id = :userId)
             -- Counted per piece through idx_play_events_music_piece_played_at; a GROUP BY over play_events would
             -- read every play in the app on each page
-            ORDER BY (SELECT COUNT(*) FROM play_events pe WHERE pe.music_piece_id = mp.music_piece_id) DESC,
+            ORDER BY playCount DESC,
                      mp.created_at DESC, mp.music_piece_id
             LIMIT :limit OFFSET :offset
             """, nativeQuery = true)
@@ -244,7 +263,7 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
 
     @Query(value = OVERVIEW_COLUMNS + """
             WHERE mp.album_id = :albumId AND (mp.is_public = 1 OR mp.uploader_user_id = :userId)
-            ORDER BY (SELECT COUNT(*) FROM play_events pe WHERE pe.music_piece_id = mp.music_piece_id) DESC,
+            ORDER BY playCount DESC,
                      mp.created_at DESC, mp.music_piece_id
             LIMIT :limit OFFSET :offset
             """, nativeQuery = true)
@@ -266,6 +285,7 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
 
     interface MusicPieceSearchRow {
         String getMusicPieceId();
+        long getPlayCount();
         String getName();
         String getCoverUrl();
         String getArtistId();

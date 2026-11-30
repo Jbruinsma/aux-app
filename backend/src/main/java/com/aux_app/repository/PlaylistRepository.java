@@ -96,7 +96,8 @@ public interface PlaylistRepository extends JpaRepository<PlaylistEntity, String
                     TagRepository.split(row.getPieceTags()),
                     Integer.valueOf(1).equals(row.getPieceIsPublic()),
                     Integer.valueOf(1).equals(row.getIsFavorite()),
-                    Integer.valueOf(1).equals(row.getIsAvailable())));
+                    Integer.valueOf(1).equals(row.getIsAvailable()),
+                    Integer.valueOf(1).equals(row.getIsAvailable()) ? row.getPlayCount() : null));
         }
         return pieces;
     }
@@ -112,6 +113,7 @@ public interface PlaylistRepository extends JpaRepository<PlaylistEntity, String
                    (usp.user_id IS NOT NULL) AS isSaved,
                    mp.public_id AS musicPieceId,
                    pt.playlist_position AS playlistPosition,
+                   """ + MusicPieceRepository.PLAY_COUNT + ", " + """
                    mp.name AS pieceName,
                    mp.cover_url AS pieceCoverUrl,
                    a.public_id AS artistId,
@@ -173,6 +175,7 @@ public interface PlaylistRepository extends JpaRepository<PlaylistEntity, String
         String getOwnerPfpUrl();
         Integer getIsSaved(); // SQLite has no boolean type: 1 or 0
         String getMusicPieceId();
+        long getPlayCount();
         Integer getPlaylistPosition();
         String getPieceName();
         String getPieceCoverUrl();

@@ -20,6 +20,7 @@ public record MusicPieceOverview(
         @Schema(description = "Up to 5 lowercase tags, in name order; empty if none", example = "[\"chill\", \"lo-fi\"]") List<String> tags,
         @Schema(description = "Whether the music piece is public") boolean isPublic,
         @Schema(description = "Whether the caller has favorited the piece", example = "true") boolean isFavorite,
-        @Schema(description = "Whether the caller can play the piece. Only false in a playlist's track list: the piece is private and the playlist is public, or its uploader is no longer the owner or an accepted member. Show it grayed out; it never appears in the play queue", example = "true") boolean isAvailable
+        @Schema(description = "Whether the caller can play the piece. Only false in a playlist's track list: the piece is private and the playlist is public, or its uploader is no longer the owner or an accepted member. Show it grayed out; it never appears in the play queue", example = "true") boolean isAvailable,
+        @Schema(description = "Every recorded listen, all time, from everyone; null for unavailable pieces", nullable = true, example = "1280") Long playCount
 ) {
 }
