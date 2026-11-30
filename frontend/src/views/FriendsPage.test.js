@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { flushPromises, mount } from '@vue/test-utils'
+import { fetchAPI } from '@/utils/api.js'
+import { useListenAlongStore } from '@/stores/listenAlong.js'
+import { useMusicStore } from '@/stores/music.js'
+import { useNotificationStore } from '@/stores/notification.js'
+import FriendsPage from './FriendsPage.vue'
+
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: {}, name: 'Friends' }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
+vi.mock('@/router/index.js', () => ({ default: { push: vi.fn(), replace: vi.fn() } }))
+vi.mock('@/utils/api.js', () => ({ fetchAPI: vi.fn(), postToAPI: vi.fn(), request: vi.fn() }))
+
+const piece = (id, name, artistName = 'Kendrick Lamar') => ({ musicPieceId: id, name, coverUrl: `/covers/${id}.webp`, artistSummary: { artistId: `a_${id}`, artistName } })
+const at = (minutesAgo) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
+const friend = (username, { online = false, now = null, last = null, minutes = 0 } = {}) => ({
+  userId: `u_${username}`, username, pfpUrl: null, isOnline: online,
+  nowPlaying: now ? { musicPiece: now, at: at(1) } : null,
+  lastPlayed: last ? { musicPiece: last, at: at(minutes) } : null,
+})
+const FRIENDS = [
+  friend('getty', { online: true, now: piece('m1', 'Violent Crimes', 'Kanye West') }),
+  friend('tow', { online: true, last: piece('m2', 'Bando'), minutes: 18 }),
+  friend('test1', { last: piece('m3', 'Swimming Pools (Drank)'), minutes: 190 }),
+  friend('test3'),
+]
+
+let wrapper
+beforeEach(() => {
+  setActivePinia(createPinia())
+  fetchAPI.mockReset()
+})
+afterEach(() => {
+  wrapper?.unmount()
+  useListenAlongStore().stop({ quiet: true })
+  useNotificationStore().hide()
+})
+
+async function render(response = { totalResults: FRIENDS.length, friends: FRIENDS }) {
+  fetchAPI.mockResolvedValue(response)
+  wrapper = mount(FriendsPage, { global: { stubs: { AppHeader: true, AppFooter: true, RouterLink: { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' } } } })
+  await flushPromises()
+}
+
+it("lists friends with who's online, what they're playing or last played, and links", async () => {
+  await render()
+  expect(fetchAPI.mock.calls[0][0]).toContain('/api/users/me/friends?limit=20&offset=0')
+  expect(wrapper.get('.meta').text()).toBe('4 friends')
+  const rows = wrapper.findAll('.fr')
+  expect(rows.map((row) => row.get('.name').text())).toEqual(['getty', 'tow', 'test1', 'test3'])
+  expect(rows.map((row) => row.get('.status').text().replace(', online', ''))).toEqual(['Listening Now', 'Online', '3 hours ago', 'No plays yet'])
+  expect(rows.map((row) => row.find('.dot').exists())).toEqual([true, true, false, false])
+  expect(rows.map((row) => row.find('.ti').exists() ? row.get('.ti').text() : null)).toEqual(['Violent Crimes', 'Bando', 'Swimming Pools (Drank)', null])
+  expect(JSON.parse(rows[0].get('.ti').attributes('href'))).toEqual({ name: 'Piece', params: { musicPieceId: 'm1' } })
+  expect(JSON.parse(rows[0].get('.ar').attributes('href'))).toEqual({ name: 'Artist', params: { artistId: 'a_m1' } })
+  expect(JSON.parse(rows[0].get('.name').attributes('href'))).toEqual({ name: 'Profile', params: { username: 'getty' } })
+  // Only friends who are listening get Listen Along
+  expect(rows.map((row) => row.find('.act button').exists())).toEqual([true, false, false, false])
+})
+
+it('plays a song from its cover', async () => {
+  await render()
+  const playPieces = vi.spyOn(useMusicStore(), 'playPieces').mockResolvedValue(true)
+  await wrapper.findAll('.cover-btn')[1].trigger('click')
+  expect(playPieces).toHaveBeenCalledWith([FRIENDS[1].lastPlayed.musicPiece], 0)
+  expect(wrapper.findAll('.cover-btn')[1].attributes('aria-label')).toBe('Play Bando by Kendrick Lamar')
+})
+
+it('listens along: shows the bar and highlights the row, and Stop ends it', async () => {
+  await render()
+  const music = useMusicStore()
+  vi.spyOn(music, 'playPieces').mockImplementation(async (pieces) => {
+    music.currentMusicPiece = { ...music.currentMusicPiece, uuid: pieces[0].musicPieceId, mp3File: 'x' }
+    music.isPlaying = true
+    return true
+  })
+  await wrapper.get('.act button').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.along-bar').text()).toContain('Listening Along with getty')
+  expect(wrapper.get('.along-bar').text()).toContain('Violent Crimes · Kanye West')
+  expect(wrapper.get('.fr.along .name').text()).toBe('getty')
+  expect(wrapper.find('.fr.along .act button').exists()).toBe(false)
+  await wrapper.get('.along-bar button').trigger('click')
+  expect(wrapper.find('.along-bar').exists()).toBe(false)
+})
+
+it('shows Show more until every friend is loaded', async () => {
+  await render({ totalResults: 5, friends: FRIENDS })
+  fetchAPI.mockResolvedValueOnce({ totalResults: 5, friends: [friend('juno')] })
+  await wrapper.get('.more').trigger('click')
+  await flushPromises()
+  expect(fetchAPI.mock.calls.at(-1)[0]).toContain('offset=4')
+  expect(wrapper.findAll('.fr')).toHaveLength(5)
+  expect(wrapper.find('.more').exists()).toBe(false)
+})
+
+it('says when there are no friends yet, or the list fails', async () => {
+  await render({ totalResults: 0, friends: [] })
+  expect(wrapper.text()).toContain('No friends yet')
+  expect(wrapper.text()).toContain('Find people')
+  wrapper.unmount()
+  fetchAPI.mockReset()
+  fetchAPI.mockRejectedValue(new Error('down'))
+  wrapper = mount(FriendsPage, { global: { stubs: { AppHeader: true, AppFooter: true, RouterLink: { template: '<a><slot /></a>' } } } })
+  await flushPromises()
+  expect(wrapper.text()).toContain("We couldn't load your friends")
+  expect(wrapper.text()).toContain('Try again')
+})
