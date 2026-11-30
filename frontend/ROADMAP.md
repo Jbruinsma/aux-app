@@ -5,7 +5,7 @@ its items are left. Git history keeps what's done. Exact request and response sh
 (`../backend/docs/index.html`); check them before wiring up an endpoint. If something the frontend needs isn't there,
 add it to `../backend/BACKEND_REQUESTS.md`.
 
-Last updated 2026-11-20.
+Last updated 2026-11-29.
 
 ______________________________________________________
 
@@ -25,21 +25,6 @@ ______________________________________________________
 
 - [ ] List every artist when nothing is typed: turn off `ARTIST_DIRECTORY_MOCKED` in `src/utils/artist.js` once
       `GET /api/artists/all` is in the docs.
-
-### 32. Uploads on profiles
-
-**Files:** `src/views/PublicProfile.vue`, `src/utils/music.js`
-**API:** `GET /api/music-pieces` (yours), `GET /api/users/{username}/music-pieces` (anyone's, "Another user's uploads")
-
-- [ ] Other people's profiles: turn off `USER_UPLOADS_MOCKED` in `src/utils/music.js` once the endpoint is in the docs.
-
-### 33. Stream counts on every song
-
-**Files:** `src/components/TrackRows.vue` (nothing to change)
-**API:** `playCount` on `MusicPieceOverview` in lists ("Play counts on song lists")
-
-- [ ] Check the counts show on the artist page, profile uploads, playlists and search once the backend adds
-      `playCount` to song lists.
 
 ### 34. Build the Friends page
 
@@ -64,12 +49,11 @@ cover or delete it. A piece in an album shows the album's cover unless its uploa
 the style guide and ask before designing the new screens.
 
 **Files:** new `src/utils/album.js`, new album view and route, `src/views/ArtistPage.vue`, `src/views/UploadMusic.vue`,
-`src/components/EditPieceDialog.vue`, `src/views/PublicProfile.vue`, `src/router/index.js`
+`src/components/EditPieceDialog.vue`, `src/router/index.js`
 **API:** `GET`/`POST /api/artists/{artistId}/albums`, `GET`/`PUT`/`DELETE /api/albums/{albumId}`,
 `GET /api/albums/{albumId}/music-pieces`, `GET /api/albums/top/{username}`; `albumId` on upload, and `albumId`,
 `removeFromAlbum` and `useAlbumCover` on `PUT /api/music-pieces/{musicPieceId}`
 
-- [ ] Artist page: an Albums section of album cards above the songs. Hide it when the list is empty.
 - [ ] Album page: cover, name, artist, who created it, and its songs in album order (`arrangeAlbum` in
       `src/utils/albumOrder.js`, with its disc dividers), with Play album.
 - [ ] Album page: Edit (rename, new cover) and Delete for editors (`canEdit`). Say that deleting keeps the songs as
@@ -77,7 +61,6 @@ the style guide and ask before designing the new screens.
 - [ ] Show `404 ALBUM_NOT_FOUND` as a not-found state. Albums with no song you can play are hidden this way.
 - [ ] Edit piece dialog: change or remove the album, and switch between the album's cover and an uploaded one.
 - [ ] Link the album name on song rows that carry `album`.
-- [ ] Profile: replace the Top albums placeholder with `GET /api/albums/top/{username}`.
 
 **Done when:** a song uploaded into an album shows the album's cover, changing the album's cover updates it, and
 deleting the album leaves the song with the same cover.
@@ -116,8 +99,6 @@ order")
 Don't start these until the endpoint is in the OpenAPI docs.
 
 - **Task 31:** a paged list of every artist.
-- **Task 32:** `GET /api/users/{username}/music-pieces`.
-- **Task 33:** `playCount` on song lists.
 - **Task 39:** `discNumber`/`trackNumber` and the track order endpoint.
 - **Task 40:** the 13 minute and 32MB upload limits.
 
