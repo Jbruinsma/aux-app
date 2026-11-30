@@ -90,6 +90,27 @@ it('shows genre tiles that link to their tag page, and this week\'s top songs ra
   expect(section('top-heading').find('.ct').text()).toBe('19 plays')
 })
 
+it('puts a different top artist on each genre tile, with their photo', async () => {
+  const kendrick = { artistId: 'a1', artistName: 'Kendrick Lamar', artistPfpUrl: 'https://cdn/k.webp' }
+  const kanye = { artistId: 'a2', artistName: 'Kanye West', artistPfpUrl: null }
+  backend({
+    '/api/tags': ['hip-hop', 'rap', 'blues'],
+    '/api/core/top': [],
+    '/api/tags/overview': [
+      { tag: 'hip-hop', topArtists: [kendrick, kanye] },
+      { tag: 'rap', topArtists: [kendrick, kanye] },
+      { tag: 'blues', topArtists: [] },
+    ],
+  })
+  await render()
+  const tiles = section('tags-heading').findAll('a.tag')
+  expect(tiles.map((t) => t.text())).toEqual(['Hip-hopKendrick Lamar', 'RapKanye West', 'Blues'])
+  expect(tiles[0].get('img.tag-photo').attributes('src')).toBe('https://cdn/k.webp')
+  // No photo: the plain tile with the big note
+  expect(tiles[1].find('img').exists()).toBe(false)
+  expect(tiles[1].find('.tag-icon').exists()).toBe(true)
+})
+
 it('plays a top song with the rest queued', async () => {
   backend({ '/api/tags': [], '/api/core/top': [topPiece(1), topPiece(2)] })
   await render()

@@ -6044,6 +6044,58 @@
         }, { } ]
       }
     },
+    "/api/tags/overview" : {
+      "get" : {
+        "tags" : [ "tag-controller" ],
+        "summary" : "List the top tags with their top artists",
+        "description" : "Public. The same tags as `GET /api/tags` with no `q`, in the same order, each with up to 5 artists:\nmost played in public pieces with the tag over the last 30 days first (uploaders' plays of their\nown pieces don't count), then the artist with the newest such piece. An artist can be top in\nseveral tags; Explore's genre tiles skip one already shown on an earlier tile. Worked out at most\nevery 5 minutes, so a new play or upload can take that long to show.\n",
+        "operationId" : "getTagOverview",
+        "responses" : {
+          "200" : {
+            "description" : "OK; `topArtists` is empty for a tag with no public pieces",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TagOverview"
+                  }
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests from this IP (code RATE_LIMITED). Rate limit: 120 requests per minute per IP, shared by all other endpoints; short bursts are fine. Wait `Retry-After` seconds before retrying.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request is allowed",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unexpected server error (code INTERNAL_ERROR)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/playlists/{username}/{playlistId}" : {
       "get" : {
         "tags" : [ "playlist-controller" ],
@@ -9357,6 +9409,24 @@
             "type" : "boolean",
             "description" : "True when the username is taken or reserved",
             "example" : true
+          }
+        }
+      },
+      "TagOverview" : {
+        "type" : "object",
+        "description" : "A tag with the artists played most in it lately",
+        "properties" : {
+          "tag" : {
+            "type" : "string",
+            "description" : "Tag name, lowercase",
+            "example" : "hip-hop"
+          },
+          "topArtists" : {
+            "type" : "array",
+            "description" : "Up to 5 artists, most played in public pieces with this tag over the last 30 days first; empty when the tag has no public pieces",
+            "items" : {
+              "$ref" : "#/components/schemas/ArtistSummary"
+            }
           }
         }
       },

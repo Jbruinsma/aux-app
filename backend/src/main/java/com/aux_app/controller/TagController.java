@@ -3,6 +3,7 @@ package com.aux_app.controller;
 import com.aux_app.auth.CurrentUser;
 import com.aux_app.auth.OptionalCurrentUser;
 import com.aux_app.dto.music_piece.MusicPiecePage;
+import com.aux_app.dto.tag.TagOverview;
 import com.aux_app.entity.UserEntity;
 import com.aux_app.repository.MusicPieceRepository;
 import com.aux_app.services.TagService;
@@ -15,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -24,8 +24,6 @@ import java.util.List;
 public class TagController {
 
     private static final int PIECE_PAGE_SIZE = 50;
-    // Plays counted for a tag's order, so the page follows what's being listened to now
-    private static final Duration PLAY_WINDOW = Duration.ofDays(30);
 
     private final TagService tags;
     private final MusicPieceRepository musicPieces;
@@ -51,6 +49,21 @@ public class TagController {
         return this.tags.suggest(q);
     }
 
+    @GetMapping("/overview")
+    @Operation(
+            summary = "List the top tags with their top artists",
+            description = """
+                    Public. The same tags as `GET /api/tags` with no `q`, in the same order, each with up to 5 artists:
+                    most played in public pieces with the tag over the last 30 days first (uploaders' plays of their
+                    own pieces don't count), then the artist with the newest such piece. An artist can be top in
+                    several tags; Explore's genre tiles skip one already shown on an earlier tile. Worked out at most
+                    every 5 minutes, so a new play or upload can take that long to show.
+                    """)
+    @ApiResponse(responseCode = "200", description = "OK; `topArtists` is empty for a tag with no public pieces")
+    public List<TagOverview> getTagOverview() {
+        return this.tags.overview();
+    }
+
     @GetMapping("/{tag}/music-pieces")
     @Operation(
             summary = "List the music pieces with a tag",
@@ -70,7 +83,7 @@ public class TagController {
             @OptionalCurrentUser UserEntity user
     ) {
         int offset = OffsetCursor.parse(cursor);
-        long since = Instant.now().minus(PLAY_WINDOW).toEpochMilli();
+        long since = Instant.now().minus(TagService.PLAY_WINDOW).toEpochMilli();
         return OffsetCursor.page(this.musicPieces.findTagPieces(
                 TagService.clean(tag), since, user == null ? null : user.getUserId(), PIECE_PAGE_SIZE + 1, offset),
                 offset, PIECE_PAGE_SIZE);

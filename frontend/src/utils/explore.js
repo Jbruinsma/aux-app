@@ -22,3 +22,22 @@ export function fetchTagPieces(tag, cursor = null) {
 export function tagLabel(tag) {
   return tag ? tag.charAt(0).toUpperCase() + tag.slice(1) : ''
 }
+
+// [{ tag, topArtists: [ArtistSummary] }]: the top tags, each with up to 5 artists, most played in it over the last 30
+// days first
+export function fetchTagOverview() {
+  return fetchAPI(`${API_BASE_URL}/api/tags/overview`, { notifyOnError: false })
+}
+
+// One artist per genre tile, in tile order, never one already on an earlier tile. An artist with a photo beats a
+// higher one without, since the tile is built around the photo. Null when every artist is taken
+export function pickTileArtists(tags, overview) {
+  const byTag = new Map(overview.map((entry) => [entry.tag, entry.topArtists ?? []]))
+  const used = new Set()
+  return tags.map((tag) => {
+    const free = (byTag.get(tag) ?? []).filter((artist) => !used.has(artist.artistId))
+    const artist = free.find((a) => a.artistPfpUrl) ?? free[0] ?? null
+    if (artist) used.add(artist.artistId)
+    return artist
+  })
+}
