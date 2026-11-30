@@ -13,7 +13,7 @@
       "put" : {
         "tags" : [ "user-controller" ],
         "summary" : "Follow a user",
-        "description" : "The caller follows `username`. Does nothing if they already follow them.",
+        "description" : "The caller follows `username`. Does nothing if they already follow them. Otherwise `username` gets a\n`NEW_FOLLOWER` notification; following them again after an unfollow moves that one notification to the\ntop, unread, rather than adding another.\n",
         "operationId" : "follow",
         "parameters" : [ {
           "name" : "username",
@@ -604,6 +604,98 @@
           },
           "400" : {
             "description" : "Missing or bad field (code INVALID_FIELD)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Missing or invalid token (code INVALID_TOKEN)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Account has not finished onboarding (code ONBOARDING_INCOMPLETE)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests from this IP (code RATE_LIMITED). Rate limit: 120 requests per minute per IP, shared by all other endpoints; short bursts are fine. Wait `Retry-After` seconds before retrying.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request is allowed",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unexpected server error (code INTERNAL_ERROR)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    },
+    "/api/users/me/follows-visibility" : {
+      "put" : {
+        "tags" : [ "user-controller" ],
+        "summary" : "Choose who can see the caller's follows",
+        "description" : "JSON body: `followsVisibility`, one of `EVERYONE` (default), `FRIENDS` (people who follow each\nother with the caller) or `NO_ONE` (only the caller). Decides who can open the caller's followers\nand following lists, and `canViewFollows` on their profile. The counts show to everyone either\nway. Returns the saved value; read it back with `GET /api/users/settings`.\n",
+        "operationId" : "updateFollowsVisibility",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FollowsVisibilityUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FollowsVisibilityUpdate"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Missing or unknown `followsVisibility` (code INVALID_FIELD), or unreadable body (code MALFORMED_BODY)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4983,7 +5075,7 @@
         }, {
           "name" : "cursor",
           "in" : "query",
-          "description" : "`nextCursor` from the previous page",
+          "description" : "nextCursor from the previous page",
           "required" : false,
           "schema" : {
             "type" : "string"
@@ -5059,7 +5151,7 @@
       "get" : {
         "tags" : [ "user-controller" ],
         "summary" : "List the users a user follows",
-        "description" : "Public; the token is optional. Newest follow first, 50 per page. Pass `nextCursor` back as `cursor`\nfor the next page; it is null on the last page. `isFollowing` is true when the caller follows that\nuser and `followsMe` when that user follows the caller; both are false without a token.\nOnly users who finished onboarding are listed.\n",
+        "description" : "Public; the token is optional. Newest follow first, 50 per page. Pass `nextCursor` back as `cursor`\nfor the next page; it is null on the last page. `isFollowing` is true when the caller follows that\nuser and `followsMe` when that user follows the caller; both are false without a token.\nOnly users who finished onboarding are listed. The user's `followsVisibility` decides who may\nsee the list (`canViewFollows` on their profile); they can always see their own.\n",
         "operationId" : "following",
         "parameters" : [ {
           "name" : "username",
@@ -5092,6 +5184,16 @@
           },
           "400" : {
             "description" : "Bad cursor (code INVALID_FIELD)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "The user's follows visibility leaves the caller out (code FOLLOWS_HIDDEN)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5149,7 +5251,7 @@
       "get" : {
         "tags" : [ "user-controller" ],
         "summary" : "List a user's followers",
-        "description" : "Public; the token is optional. Newest follow first, 50 per page. Pass `nextCursor` back as `cursor`\nfor the next page; it is null on the last page. `isFollowing` is true when the caller follows that\nuser and `followsMe` when that user follows the caller; both are false without a token.\nOnly users who finished onboarding are listed.\n",
+        "description" : "Public; the token is optional. Newest follow first, 50 per page. Pass `nextCursor` back as `cursor`\nfor the next page; it is null on the last page. `isFollowing` is true when the caller follows that\nuser and `followsMe` when that user follows the caller; both are false without a token.\nOnly users who finished onboarding are listed. The user's `followsVisibility` decides who may\nsee the list (`canViewFollows` on their profile); they can always see their own.\n",
         "operationId" : "followers",
         "parameters" : [ {
           "name" : "username",
@@ -5182,6 +5284,16 @@
           },
           "400" : {
             "description" : "Bad cursor (code INVALID_FIELD)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "The user's follows visibility leaves the caller out (code FOLLOWS_HIDDEN)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5239,7 +5351,7 @@
       "get" : {
         "tags" : [ "user-controller" ],
         "summary" : "Get the caller's settings",
-        "description" : "Everything the settings page needs in one call: `email`, `username`, picture and banner URLs,\nand `profileDetails`. Every `profileDetails` field is null until the user fills it in.\n",
+        "description" : "Everything the settings page needs in one call: `email`, `username`, picture and banner URLs,\n`profileDetails` and `followsVisibility`. Every `profileDetails` field is null until the user\nfills it in.\n",
         "operationId" : "retrieveSettings",
         "responses" : {
           "200" : {
@@ -7912,6 +8024,18 @@
         },
         "required" : [ "isPlaying", "musicPieceId", "positionSeconds" ]
       },
+      "FollowsVisibilityUpdate" : {
+        "type" : "object",
+        "description" : "Who can open the caller's followers and following lists",
+        "properties" : {
+          "followsVisibility" : {
+            "type" : "string",
+            "description" : "EVERYONE, FRIENDS or NO_ONE",
+            "enum" : [ "EVERYONE", "FRIENDS", "NO_ONE" ],
+            "example" : "FRIENDS"
+          }
+        }
+      },
       "BannerUpdate" : {
         "type" : "object",
         "description" : "The new banner",
@@ -8821,6 +8945,23 @@
         },
         "required" : [ "albumName" ]
       },
+      "MusicPiecePage" : {
+        "type" : "object",
+        "description" : "One page of music pieces",
+        "properties" : {
+          "musicPieces" : {
+            "type" : "array",
+            "description" : "This page's pieces, in order",
+            "items" : {
+              "$ref" : "#/components/schemas/MusicPieceOverview"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ],
+            "description" : "Send back as `cursor` to get the next page; null on the last page"
+          }
+        }
+      },
       "FollowListPage" : {
         "type" : "object",
         "description" : "One page of a user's followers or following, newest follow first",
@@ -8895,6 +9036,12 @@
           "profileDetails" : {
             "$ref" : "#/components/schemas/ProfileDetails",
             "description" : "Optional profile fields"
+          },
+          "followsVisibility" : {
+            "type" : "string",
+            "description" : "Who can open the caller's followers and following lists",
+            "enum" : [ "EVERYONE", "FRIENDS", "NO_ONE" ],
+            "example" : "EVERYONE"
           }
         }
       },
@@ -9059,6 +9206,11 @@
             "description" : "Whether this user follows the caller",
             "example" : false
           },
+          "canViewFollows" : {
+            "type" : "boolean",
+            "description" : "Whether the caller may open this user's followers and following lists (`GET /api/users/{username}/followers` and `.../following`), as their `followsVisibility` decides. Always true on the caller's own profile",
+            "example" : true
+          },
           "followersCount" : {
             "type" : "string",
             "description" : "How many users follow this user: exact up to 999, then rounded down (1.2K, 15.8K, 3.4M)",
@@ -9208,23 +9360,6 @@
           }
         }
       },
-      "MusicPiecePage" : {
-        "type" : "object",
-        "description" : "One page of music pieces",
-        "properties" : {
-          "musicPieces" : {
-            "type" : "array",
-            "description" : "This page's pieces, in order",
-            "items" : {
-              "$ref" : "#/components/schemas/MusicPieceOverview"
-            }
-          },
-          "nextCursor" : {
-            "type" : [ "string", "null" ],
-            "description" : "Send back as `cursor` to get the next page; null on the last page"
-          }
-        }
-      },
       "PlaylistQueuePage" : {
         "type" : "object",
         "description" : "One page of a playlist's play queue",
@@ -9318,20 +9453,21 @@
           },
           "type" : {
             "type" : "string",
-            "description" : "PLAYLIST_INVITE: someone invited the caller to a playlist. INVITE_ACCEPTED: someone accepted the caller's invite.\nTRACKS_ADDED: someone else added songs to a playlist the caller owns or is a member of.",
-            "enum" : [ "PLAYLIST_INVITE", "INVITE_ACCEPTED", "TRACKS_ADDED" ]
+            "description" : "PLAYLIST_INVITE: someone invited the caller to a playlist. INVITE_ACCEPTED: someone accepted the caller's invite.\nTRACKS_ADDED: someone else added songs to a playlist the caller owns or is a member of.\nNEW_FOLLOWER: someone followed the caller; it has no playlist.",
+            "enum" : [ "PLAYLIST_INVITE", "INVITE_ACCEPTED", "TRACKS_ADDED", "NEW_FOLLOWER" ]
           },
           "actor" : {
             "$ref" : "#/components/schemas/PlaylistOwner",
-            "description" : "Who did it: the inviter, the user who accepted, or the user who added songs"
+            "description" : "Who did it: the inviter, the user who accepted, the user who added songs, or the new follower"
           },
           "playlist" : {
+            "type" : "null",
             "$ref" : "#/components/schemas/CorePlaylist",
-            "description" : "The playlist it's about"
+            "description" : "The playlist it's about; null on NEW_FOLLOWER"
           },
           "playlistOwnerUsername" : {
-            "type" : "string",
-            "description" : "Username of the playlist's owner, for the link /playlist/{ownerUsername}/{playlistId}",
+            "type" : [ "string", "null" ],
+            "description" : "Username of the playlist's owner, for the link /playlist/{ownerUsername}/{playlistId}; null on NEW_FOLLOWER",
             "example" : "justin"
           },
           "permission" : {
@@ -9344,6 +9480,11 @@
             "format" : "int32",
             "description" : "How many songs were added; TRACKS_ADDED only",
             "example" : 3
+          },
+          "followingBack" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Whether the caller already follows the actor back, so they're now friends; NEW_FOLLOWER only",
+            "example" : false
           },
           "isRead" : {
             "type" : "boolean"
