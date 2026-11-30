@@ -21,10 +21,14 @@ const piece = (id, artistId, playCount) => ({ tags: [],
   musicPieceId: id, name: `Song ${id}`, coverUrl: null, artistSummary: { artistId, artistName: `Artist ${artistId}`, artistPfpUrl: null }, playCount,
 })
 
-// The profile (with its listening sections) and, on your own profile, uploads
-function backend(data, uploads = []) {
+// The profile and uploads endpoints
+function backend(data, uploads = [], publicUploads = {}) {
   fetchAPI.mockImplementation(async (url) => {
     if (url.includes('/api/music-pieces')) return { uploadedPiecesCount: uploads.length, uploadedMusicPieces: uploads }
+    if (url.includes('/music-pieces')) {
+      const cursor = new URL(url, 'http://localhost').searchParams.get('cursor') ?? 'first'
+      return publicUploads[cursor] ?? { musicPieces: [], nextCursor: null }
+    }
     return data
   })
 }
@@ -112,18 +116,32 @@ it('fills recent tracks, top artists, favorite artists and top albums from the o
   expect(section('artists-heading').text()).toContain('Top One')
   expect(section('favorites-heading').text()).toContain('Fave')
   expect(section('albums-heading').text()).toContain('Currents')
-  expect(fetchAPI.mock.calls.map(([url]) => url)).toEqual([expect.stringContaining('/api/users/profile/pal')])
+  expect(fetchAPI.mock.calls.filter(([url]) => !url.endsWith('/music-pieces')).map(([url]) => url)).toEqual([expect.stringContaining('/api/users/profile/pal')])
 
   const playPieces = vi.spyOn(useMusicStore(), 'playPieces').mockReturnValue(true)
   await section('recent-heading').findAll('button.play')[1].trigger('click')
   expect(playPieces).toHaveBeenCalledWith(recent, 1)
 })
 
-it("says other people's uploads are coming soon until the backend can list them", async () => {
+it('loads another user’s uploads and appends the next page', async () => {
+  backend(profile(), [], {
+    first: { musicPieces: [piece('1', 'a', 0)], nextCursor: 'next' },
+    next: { musicPieces: [piece('2', 'a', 4)], nextCursor: null },
+  })
+  await render()
+  const uploads = wrapper.get('section[aria-labelledby="uploads-heading"]')
+  expect(uploads.text()).toContain('0 plays')
+  await uploads.get('button.more').trigger('click')
+  await flushPromises()
+  expect(fetchAPI).toHaveBeenCalledWith(expect.stringContaining('/api/users/pal/music-pieces?cursor=next'), { notifyOnError: false })
+  expect(uploads.findAll('.ti').map((row) => row.text())).toEqual(['Song 2', 'Song 1'])
+  expect(uploads.find('button.more').exists()).toBe(false)
+})
+
+it('shows the empty state when another user has no visible uploads', async () => {
   backend(profile())
   await render()
-  expect(wrapper.text()).toContain('Uploads are coming soon')
-  expect(fetchAPI.mock.calls.some(([url]) => url.includes('/music-pieces'))).toBe(false)
+  expect(wrapper.get('section[aria-labelledby="uploads-heading"]').text()).toContain('No uploads yet')
 })
 
 it('puts the Follow button back and explains when the user is gone', async () => {

@@ -156,12 +156,7 @@
 
           <section aria-labelledby="uploads-heading">
             <h2 id="uploads-heading" tabindex="-1">Uploads</h2>
-            <EmptyState
-              v-if="uploads.unavailable"
-              title="Uploads are coming soon"
-              :text="`Songs @${profile.username} uploads will show up here, grouped by artist, once Aux can list them.`"
-            />
-            <EmptyState v-else-if="uploads.error" tone="error" :title="uploads.error" text="Check that the server is running, then try again.">
+            <EmptyState v-if="uploads.error && !uploads.items.length" tone="error" :title="uploads.error" text="Check that the server is running, then try again.">
               <button type="button" class="btn secondary" @click="loadUploads()">Try again</button>
             </EmptyState>
             <EmptyState v-else-if="uploads.loading && !uploads.items.length" tone="loading" title="Loading uploads…" />
@@ -193,8 +188,9 @@
                   @play="(index) => playUpload(group.pieces[index])"
                 />
               </div>
+              <p v-if="uploads.error" role="alert">{{ uploads.error }}</p>
               <button v-if="uploads.nextCursor" type="button" class="btn secondary more" :disabled="uploads.loading" @click="loadUploads(uploads.nextCursor)">
-                {{ uploads.loading ? 'Loading…' : 'Show more' }}
+                {{ uploads.loading ? 'Loading…' : uploads.error ? 'Try again' : 'Show more' }}
               </button>
             </template>
           </section>
@@ -232,7 +228,7 @@ import { API_BASE_URL } from '@/utils/variables.js'
 import { COUNTRIES } from '@/utils/countries.js'
 import { compatibilityLevel, nameSeparator } from '@/utils/matches.js'
 import { isFriend, setFollowing } from '@/utils/follows.js'
-import { USER_UPLOADS_MOCKED, fetchUploads, fetchUserUploads, groupByArtist } from '@/utils/music.js'
+import { fetchUploads, fetchUserUploads, groupByArtist } from '@/utils/music.js'
 import { useMusicStore } from '@/stores/music.js'
 
 const route = useRoute()
@@ -339,24 +335,20 @@ async function glideToTopAfterRefresh() {
 // caches them, so refreshProfile after a follow doesn't redo them. Recent plays play as a queue from the one clicked
 const recentPieces = computed(() => (profile.value?.recentPlays ?? []).map((play) => play.musicPiece))
 
-// Uploads: your own from GET /api/music-pieces; anyone else's need GET /api/users/{username}/music-pieces, which isn't in
-// the API yet (USER_UPLOADS_MOCKED). Shown grouped by artist, most played first
-const uploads = reactive({ items: [], nextCursor: null, loading: true, error: '', unavailable: false })
+// Uploads are grouped by artist and sorted by play count as pages are loaded.
+const uploads = reactive({ items: [], nextCursor: null, loading: true, error: '' })
 const uploadGroups = computed(() => groupByArtist(uploads.items))
 const uploadQueue = computed(() => uploadGroups.value.flatMap((group) => group.pieces))
 
 function isOwnProfile(requested) {
-  return requested === userStore.userData?.username
+  return requested?.toLowerCase() === userStore.userData?.username?.toLowerCase()
 }
 
 async function loadUploads(cursor = null) {
   const requested = username.value
   const own = isOwnProfile(requested)
-  if (!cursor) Object.assign(uploads, { items: [], nextCursor: null, error: '', unavailable: !own && USER_UPLOADS_MOCKED })
-  if (uploads.unavailable) {
-    uploads.loading = false
-    return
-  }
+  if (!cursor) Object.assign(uploads, { items: [], nextCursor: null })
+  uploads.error = ''
   uploads.loading = true
   try {
     const page = own

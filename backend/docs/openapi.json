@@ -4965,6 +4965,96 @@
         } ]
       }
     },
+    "/api/users/{username}/music-pieces" : {
+      "get" : {
+        "tags" : [ "user-controller" ],
+        "summary" : "List a user's uploads",
+        "description" : "Public. Lists public uploads and includes private uploads for their owner. Newest first, 50 per page.\nSend nextCursor back as cursor to load the next page. Each upload includes its all-time play count.\n",
+        "operationId" : "getUserMusicPieces",
+        "parameters" : [ {
+          "name" : "username",
+          "in" : "path",
+          "description" : "Username of the profile owner",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "example" : "justin"
+        }, {
+          "name" : "cursor",
+          "in" : "query",
+          "description" : "`nextCursor` from the previous page",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK; musicPieces is empty when the caller can see no uploads",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MusicPiecePage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad cursor (code INVALID_FIELD)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "User not found (code USER_NOT_FOUND)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests from this IP (code RATE_LIMITED). Rate limit: 120 requests per minute per IP, shared by all other endpoints; short bursts are fine. Wait `Retry-After` seconds before retrying.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request is allowed",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unexpected server error (code INTERNAL_ERROR)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        }, { } ]
+      }
+    },
     "/api/users/{username}/following" : {
       "get" : {
         "tags" : [ "user-controller" ],
@@ -8134,6 +8224,12 @@
             "type" : "boolean",
             "description" : "Whether the caller can play the piece. Only false in a playlist's track list: the piece is private and the playlist is public, or its uploader is no longer the owner or an accepted member. Show it grayed out; it never appears in the play queue",
             "example" : true
+          },
+          "playCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Every recorded listen, all time, from everyone; null for unavailable pieces",
+            "example" : 1280
           }
         }
       },
@@ -9549,6 +9645,12 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "playCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Every recorded listen, all time, from everyone",
+            "example" : 1280
           }
         }
       },

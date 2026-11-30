@@ -1,7 +1,9 @@
 package com.aux_app.controller;
 
+import com.aux_app.dto.music_piece.MusicPiecePage;
 import com.aux_app.dto.users.*;
 import com.aux_app.repository.FollowRepository;
+import com.aux_app.repository.MusicPieceRepository;
 import com.aux_app.repository.ProfileDetailsRepository;
 import com.aux_app.repository.UserPlayPreferencesRepository;
 import com.aux_app.services.AccountService;
@@ -54,7 +56,10 @@ public class UserController {
 
     private static final int MAX_FRIENDS_LIMIT = 50;
 
+    private static final int UPLOAD_PAGE_SIZE = 50;
+
     private final UserRepository users;
+    private final MusicPieceRepository musicPieces;
     private final ProfileDetailsRepository profileDetails;
     private final UserPlayPreferencesRepository playPreferences;
     private final UploadService uploads;
@@ -73,6 +78,7 @@ public class UserController {
 
     public UserController(
             UserRepository users,
+            MusicPieceRepository musicPieces,
             ProfileDetailsRepository profileDetails,
             UserPlayPreferencesRepository playPreferences,
             UploadService uploads,
@@ -90,6 +96,7 @@ public class UserController {
             FollowService followService
     ) {
         this.users = users;
+        this.musicPieces = musicPieces;
         this.profileDetails = profileDetails;
         this.playPreferences = playPreferences;
         this.uploads = uploads;
@@ -191,6 +198,29 @@ public class UserController {
         ProfileListeningService.Listening sections = listening.get(owner, user);
         return userProfile.withListening(sections.recentPlays(), sections.topArtists(), sections.topAlbums(),
                 sections.favoriteArtists(), sections.compatibility());
+    }
+
+    @GetMapping("/{username}/music-pieces")
+    @Operation(summary = "List a user's uploads", description = """
+            Public. Lists public uploads and includes private uploads for their owner. Newest first, 50 per page.
+            Send nextCursor back as cursor to load the next page. Each upload includes its all-time play count.
+            """)
+    @ApiResponse(responseCode = "200", description = "OK; musicPieces is empty when the caller can see no uploads")
+    @ApiResponse(responseCode = "400", description = "Bad cursor (code INVALID_FIELD)")
+    @ApiResponse(responseCode = "404", description = "User not found (code USER_NOT_FOUND)")
+    public MusicPiecePage getUserMusicPieces(
+            @Parameter(description = "Username of the profile owner", example = "justin") @PathVariable String username,
+            @Parameter(description = "nextCursor from the previous page") @RequestParam(required = false) String cursor,
+            @OptionalCurrentUser UserEntity user
+    ) {
+        UserEntity owner = users.findByUsernameIgnoreCase(username);
+        if (owner == null) {
+            throw new AuxException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found", "username");
+        }
+        int offset = OffsetCursor.parse(cursor);
+        String userId = user == null ? null : user.getUserId();
+        return OffsetCursor.page(musicPieces.findProfileUploads(owner.getUserId(), userId, UPLOAD_PAGE_SIZE + 1, offset),
+                offset, UPLOAD_PAGE_SIZE);
     }
 
     @PutMapping("/{username}/follow")
