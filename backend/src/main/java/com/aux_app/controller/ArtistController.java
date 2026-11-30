@@ -175,7 +175,7 @@ public class ArtistController {
     @ApiResponse(responseCode = "400", description = "Missing `file` part (code REQUEST_FAILED), or empty, unreadable or too small image (codes INVALID_IMAGE, IMAGE_TOO_SMALL)")
     @ApiResponse(responseCode = "403", description = "Caller didn't create the artist (code NOT_ARTIST_CREATOR)")
     @ApiResponse(responseCode = "404", description = "Artist not found (code ARTIST_NOT_FOUND)")
-    @ApiResponse(responseCode = "413", description = "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)")
+    @ApiResponse(responseCode = "413", description = "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)")
     @ApiResponse(responseCode = "415", description = "Not a JPEG or PNG (code UNSUPPORTED_IMAGE_TYPE)")
     public ProfilePictureUpdate updateArtistPfp(
             @Parameter(description = "Public id of the artist", example = "a_8f3k2Q") @PathVariable String artistId,
@@ -197,7 +197,7 @@ public class ArtistController {
     @ApiResponse(responseCode = "400", description = "Missing, unreadable or too small image, or missing or bad crop (codes INVALID_IMAGE, IMAGE_TOO_SMALL, INVALID_CROP, REQUEST_FAILED)")
     @ApiResponse(responseCode = "403", description = "Caller didn't create the artist (code NOT_ARTIST_CREATOR)")
     @ApiResponse(responseCode = "404", description = "Artist not found (code ARTIST_NOT_FOUND)")
-    @ApiResponse(responseCode = "413", description = "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)")
+    @ApiResponse(responseCode = "413", description = "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)")
     @ApiResponse(responseCode = "415", description = "Not a JPEG or PNG (code UNSUPPORTED_IMAGE_TYPE)")
     public BannerUpdate updateArtistBanner(
             @Parameter(description = "Public id of the artist", example = "a_8f3k2Q") @PathVariable String artistId,

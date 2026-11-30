@@ -18,10 +18,10 @@ const mp3 = (bytes = 1000, name = 'song.mp3', type = 'audio/mpeg') => {
 
 it.each([
   ['not an MP3', mp3(1000, 'cover.png', 'image/png'), 60, "That file isn't an MP3. Choose an MP3 file."],
-  ['over 25MB', mp3(26 * 1024 * 1024), 60, 'That file is too big. MP3s can be up to 25MB.'],
+  ['over 32MB', mp3(32 * 1024 * 1024 + 1), 60, 'That file is too big. MP3s can be up to 32MB.'],
   ['unreadable', mp3(), null, "We couldn't read that MP3. It may be damaged; try another file."],
   ['under 30 seconds', mp3(), 29, 'That song is too short. Songs need to be at least 30 seconds long.'],
-  ['over 10 minutes', mp3(), 601, 'That song is too long. Songs can be up to 10 minutes long.'],
+  ['over 13 minutes', mp3(), 781, 'That song is too long. Songs can be up to 13 minutes long.'],
 ])('rejects an upload that is %s before sending it', async (_, file, seconds, message) => {
   fakeAudio(seconds)
   expect((await mp3Problem(file)).problem).toBe(message)
@@ -30,6 +30,11 @@ it.each([
 it('accepts an MP3 within the limits and reports its length, even without a MIME type', async () => {
   fakeAudio(212.4)
   expect(await mp3Problem(mp3(5_000_000, 'Track.MP3', ''))).toEqual({ problem: null, seconds: 212.4 })
+})
+
+it('accepts an MP3 at both the size and duration limits', async () => {
+  fakeAudio(780)
+  expect(await mp3Problem(mp3(32 * 1024 * 1024))).toEqual({ problem: null, seconds: 780 })
 })
 
 it('sums up what was added and skipped', () => {

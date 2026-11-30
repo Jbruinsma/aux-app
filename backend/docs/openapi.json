@@ -324,7 +324,7 @@
             }
           },
           "413" : {
-            "description" : "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -841,7 +841,7 @@
             }
           },
           "413" : {
-            "description" : "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -982,7 +982,7 @@
             }
           },
           "413" : {
-            "description" : "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2012,7 +2012,7 @@
             }
           },
           "413" : {
-            "description" : "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2319,7 +2319,7 @@
             }
           },
           "413" : {
-            "description" : "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2652,7 +2652,7 @@
             }
           },
           "413" : {
-            "description" : "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2863,7 +2863,7 @@
             }
           },
           "413" : {
-            "description" : "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3084,7 +3084,7 @@
             }
           },
           "413" : {
-            "description" : "Image over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Image over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3185,7 +3185,7 @@
             }
           },
           "413" : {
-            "description" : "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3695,7 +3695,7 @@
       "post" : {
         "tags" : [ "music-piece-controller" ],
         "summary" : "Upload a music piece",
-        "description" : "Multipart fields:\n- `name` (required): at most 200 chars, trimmed.\n- `artistId` (required): id of an existing artist.\n- `isPublic`: `true` or `false`, defaults to `false`. A private piece is only playable by its\n  uploader, and by the other collaborators on private playlists the uploader adds it to.\n- `mp3File`: an MP3, at most 25MB, 30 seconds to 10 minutes long. Counts toward the caller's 2GB\n  storage quota.\n- `importId`: a READY YouTube import (`POST /api/imports/youtube`), in place of `mp3File`. Send\n  exactly one of the two. Same limits and quota as an upload. Used up once the piece is created;\n  if creating fails (bad field, quota) it stays READY, so fix the form and send it again.\n- `albumId`: one of the artist's albums (`GET /api/artists/{artistId}/albums`). Omit for a single.\n- `coverImage`: same rules as a playlist cover. Send the original image; the server crops it to a\n  square and stores it as WebP. Required for a single. With `albumId`, omit it to show the\n  album's cover (`usesAlbumCover` is then true and the piece follows later cover changes), or\n  send it to keep the piece's own cover while it sits in the album.\n- `tags`: up to 5, one value per tag (repeat the field). Lowercased and trimmed; each is 2-24\n  letters, digits, spaces, `&` or `-`. Unknown tags are created. `GET /api/tags` suggests some.\nThe caller is the uploader. Returns the new piece; `isFavorite` is always `false`.\n",
+        "description" : "Multipart fields:\n- `name` (required): at most 200 chars, trimmed.\n- `artistId` (required): id of an existing artist.\n- `isPublic`: `true` or `false`, defaults to `false`. A private piece is only playable by its\n  uploader, and by the other collaborators on private playlists the uploader adds it to.\n- `mp3File`: an MP3, at most 32MB, 30 seconds to 13 minutes long. Counts toward the caller's 2GB\n  storage quota.\n- `importId`: a READY YouTube import (`POST /api/imports/youtube`), in place of `mp3File`. Send\n  exactly one of the two. Same limits and quota as an upload. Used up once the piece is created;\n  if creating fails (bad field, quota) it stays READY, so fix the form and send it again.\n- `albumId`: one of the artist's albums (`GET /api/artists/{artistId}/albums`). Omit for a single.\n- `coverImage`: same rules as a playlist cover. Send the original image; the server crops it to a\n  square and stores it as WebP. Required for a single. With `albumId`, omit it to show the\n  album's cover (`usesAlbumCover` is then true and the piece follows later cover changes), or\n  send it to keep the piece's own cover while it sits in the album.\n- `tags`: up to 5, one value per tag (repeat the field). Lowercased and trimmed; each is 2-24\n  letters, digits, spaces, `&` or `-`. Unknown tags are created. `GET /api/tags` suggests some.\nThe caller is the uploader. Returns the new piece; `isFavorite` is always `false`.\n",
         "operationId" : "createMusicPiece",
         "requestBody" : {
           "content" : {
@@ -3758,7 +3758,7 @@
             }
           },
           "413" : {
-            "description" : "Upload would pass the 2GB storage quota (code STORAGE_QUOTA_EXCEEDED), cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Upload would pass the 2GB storage quota (code STORAGE_QUOTA_EXCEEDED), cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3896,7 +3896,7 @@
       "post" : {
         "tags" : [ "youtube-import-controller" ],
         "summary" : "Start importing a YouTube video's audio",
-        "description" : "Phase one of uploading from YouTube. JSON body: `url`, a link to one video. The server checks the\nvideo (30 seconds to 10 minutes, not live) and converts its audio to MP3 in the background; poll\n`GET /api/imports/youtube/{importId}` until `status` is READY or FAILED (usually 10-60 seconds).\nPhase two is the normal `POST /api/music-pieces/create`, with `importId` in place of `mp3File`.\nA READY import is kept for 30 minutes. At most 2 running and 5 unused imports per user, and 20 per hour.\nTesters and admins only.\n",
+        "description" : "Phase one of uploading from YouTube. JSON body: `url`, a link to one video. The server checks the\nvideo (30 seconds to 13 minutes, not live) and converts its audio to MP3 in the background; poll\n`GET /api/imports/youtube/{importId}` until `status` is READY or FAILED (usually 10-60 seconds).\nPhase two is the normal `POST /api/music-pieces/create`, with `importId` in place of `mp3File`.\nA READY import is kept for 30 minutes. At most 2 running and 5 unused imports per user, and 20 per hour.\nTesters and admins only.\n",
         "operationId" : "start",
         "requestBody" : {
           "content" : {
@@ -4983,7 +4983,7 @@
             }
           },
           "413" : {
-            "description" : "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)",
+            "description" : "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8708,7 +8708,7 @@
           "mp3File" : {
             "type" : "string",
             "format" : "binary",
-            "description" : "MP3, at most 25MB and 30 seconds to 10 minutes long. Counts toward the uploader's 2GB quota. Send this or `importId`"
+            "description" : "MP3, at most 32MB and 30 seconds to 13 minutes long. Counts toward the uploader's 2GB quota. Send this or `importId`"
           },
           "importId" : {
             "type" : "string",

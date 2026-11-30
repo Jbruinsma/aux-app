@@ -312,12 +312,12 @@ it('imports a YouTube video, fills in its title, and uploads with the importId i
 })
 
 it("explains a failed import and keeps the link so it can be fixed", async () => {
-  youtubeBackend({ polls: [{ ...pending('FAILED'), error: { code: 'AUDIO_TOO_LONG', message: 'Track must be at most 10 minutes' } }] })
+  youtubeBackend({ polls: [{ ...pending('FAILED'), error: { code: 'AUDIO_TOO_LONG', message: 'Track must be at most 13 minutes' } }] })
   await mountWithArtist()
   await getAudio()
   await vi.advanceTimersByTimeAsync(2000)
   await flushPromises()
-  expect(wrapper.get('[role="alert"]').text()).toBe('That video is too long. Songs can be up to 10 minutes long.')
+  expect(wrapper.get('[role="alert"]').text()).toBe('That video is too long. Songs can be up to 13 minutes long.')
   expect(wrapper.get('#youtube-url').element.value).toBe(VIDEO)
 })
 

@@ -96,12 +96,12 @@ public class UploadService {
     private static final Set<String> ALLOWED_FORMATS = Set.of("jpeg", "png");
 
     static final int MIN_TRACK_SECONDS = 30;
-    static final int MAX_TRACK_SECONDS = 10 * 60;
+    static final int MAX_TRACK_SECONDS = 13 * 60;
     static final long MAX_STORAGE_BYTES = 2L * 1024 * 1024 * 1024;
     // Room for ID3v1/APE/Lyrics3 tags after the last frame. More than that means the frame chain broke
     // mid-file, and storing only the frames before the break would silently cut the song short
     static final int MAX_TRAILING_BYTES = 256 * 1024;
-    // Long enough to play a 10 minute track with pauses; the frontend asks for a new URL when one expires
+    // Long enough to play a 13-minute track with pauses; the frontend asks for a new URL when one expires
     public static final Duration SIGNED_URL_TTL = Duration.ofHours(1);
     // Layer III bitrates in kbps by bitrate index; 0 (free format) and 15 are invalid
     private static final int[] MPEG1_KBPS = {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0};
@@ -263,7 +263,7 @@ public class UploadService {
     }
 
     // Same as storeTracks for one MP3 the server produced itself (a YouTube import). It gets the same checks as
-    // an upload: frames only, 30 seconds to 10 minutes, quota
+    // an upload: frames only, 30 seconds to 13 minutes, quota
     public List<MusicPieceEntity> storeImportedTrack(
             UserEntity user,
             byte[] mp3,
@@ -396,7 +396,7 @@ public class UploadService {
             samples += isMpeg1(header) ? 1152 : 576;
             if (samples > (long) MAX_TRACK_SECONDS * sampleRate) {
                 throw new AuxException(HttpStatus.BAD_REQUEST, "AUDIO_TOO_LONG",
-                        "Track must be at most 10 minutes", "mp3File");
+                        "Track must be at most 13 minutes", "mp3File");
             }
         }
 
