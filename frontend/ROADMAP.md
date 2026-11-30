@@ -26,21 +26,20 @@ ______________________________________________________
 - [ ] List every artist when nothing is typed: turn off `ARTIST_DIRECTORY_MOCKED` in `src/utils/artist.js` once
       `GET /api/artists/all` is in the docs.
 
-### 34. Build the Friends page
+### 34. Friends page: Listen Along
 
-Replaces the Coming soon page at `/friends`. Friends are people you follow who follow you back. No mock yet: check the
-style guide and ask before designing it.
+The Friends page is built (`src/views/FriendsPage.vue`). Listen Along works by checking the friends list every 5
+seconds (`src/stores/listenAlong.js`); the backend parts below make it instant and let people turn it off.
 
-**Files:** new `src/views/FriendsPage.vue`, new `src/utils/friends.js`, `src/router/index.js`
-**API:** `GET /api/users/me/friends`
+**Files:** `src/stores/listenAlong.js`, `src/views/FriendsPage.vue`, `src/utils/friends.js`, `src/views/Settings.vue`,
+`src/components/BottomPlayer.vue`
+**API:** "Listening along" in `../backend/BACKEND_REQUESTS.md`
 
-- [ ] List friends with their picture and username, each linked to their profile.
-- [ ] Show what each friend is playing now, or else their last played song and when; clicking a song plays it.
-- [ ] Mark who's online. The backend already sorts online friends first, then by most recent listen.
-- [ ] Page with `limit` and `offset`, using `totalResults` to know when to stop.
-- [ ] Empty state for no friends yet, pointing to profiles to follow people back.
-
-**Done when:** a friend playing a public song shows it as playing now, and it clears when they pause.
+- [ ] Check it with two real accounts: a friend's song shows as Listening Now and clears when they pause, and Listen
+      Along follows them to a new song.
+- [ ] Once the backend has them: `PUT`/`DELETE /api/users/me/listen-along` and the `listen-along` event instead of
+      checking, hide the button when `canListenAlong` is false, show the `listeners` event in the player, and add the
+      `allowListenAlong` setting to Settings. (`serverTime` is already used as soon as it's sent.)
 
 ### 38. Albums
 
@@ -99,6 +98,7 @@ order")
 Don't start these until the endpoint is in the OpenAPI docs.
 
 - **Task 31:** a paged list of every artist.
+- **Task 34:** `serverTime`, the listen-along endpoints and events, and `allowListenAlong`.
 - **Task 39:** `discNumber`/`trackNumber` and the track order endpoint.
 - **Task 40:** the 13 minute and 32MB upload limits.
 

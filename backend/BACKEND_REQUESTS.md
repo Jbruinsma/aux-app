@@ -7,7 +7,7 @@ endpoint before it exists, it's mocked in the frontend and the flag to switch it
 The Dashboard and the header get their data from the live event stream (`GET /api/users/me/events`), so changes to
 that data are asked for on the event, not on the REST endpoint it mirrors.
 
-Last checked against `main` on 2026-11-20.
+Last checked against `main` on 2026-11-29.
 
 Sections are referred to by title, not number, from the frontend's code and `ROADMAP.md`, so they stay findable when
 finished ones are removed. These were built on the frontend (Mo, 2026-11-13) against mocked data and are listed most
@@ -142,6 +142,85 @@ Also drop "Profanity is masked" from their `@Schema` descriptions, and "masks pr
 `YoutubeImportService.cleanTitle`. Everything else stays filtered: usernames, playlist names, artist names and tags.
 Names already saved stay masked; their uploaders can rename them from the song's Edit dialog, and album editors from
 the album's.
+
+______________________________________________________
+
+## Listening along
+
+**Frontend:** `src/views/FriendsPage.vue`, `src/stores/listenAlong.js`, `src/utils/friends.js`. Roadmap task 34.
+
+On the Friends page, "Listen Along" on a friend who's listening plays their song from where they are, then follows them:
+a new song, a skip, a pause. It stops when the caller presses Stop or plays anything themselves. Until the parts below
+exist, the frontend starts it from `nowPlaying` on `GET /api/users/me/friends` and checks that list every 5 seconds
+while it's on, which costs 12 of the 120 requests a minute and lags up to 5 seconds behind every change. Most needed
+first:
+
+### `serverTime` on GET /api/users/me/friends, and milliseconds on `at`
+
+The position is now minus `nowPlaying.at`, but "now" has to be the server's clock: a phone's clock can be seconds off.
+The browser can't read the `Date` header on a cross-origin response (the app on phones calls the API cross-origin, and
+`Date` isn't in `Access-Control-Expose-Headers`), so send the time in the body:
+
+```json
+{ "totalResults": 6, "serverTime": "2026-11-29T18:04:31.412Z", "friends": [ … ] }
+```
+
+Also send `at` (on `nowPlaying` and `lastPlayed`) with milliseconds, like `"2026-11-13T14:05:12.250Z"`; seconds alone
+put the two players up to a second apart.
+
+### PUT /api/users/me/listen-along
+
+Starts listening along with a friend, replacing any earlier one.
+
+```json
+{ "username": "getty" }
+```
+
+Returns `{ "username": "getty", "serverTime": "…", "nowPlaying": FriendListen | null }`, the same `nowPlaying` as on
+the friends list. Errors:
+
+- `404 FRIEND_NOT_FOUND`: not a friend (they don't follow each other), or no such user.
+- `403 LISTEN_ALONG_OFF`: the friend turned listening along off (see `allowListenAlong` below).
+
+It ends on `DELETE /api/users/me/listen-along` (`204`), when the caller reports a different piece with
+`PUT /api/users/me/now-playing` (they played something themselves), when the friend turns listening along off or they
+stop being friends, or when the caller goes offline (no open events stream). Reports the caller makes while it's on are
+of the same piece the friend is playing, so they shouldn't end it.
+
+### `listen-along` event on GET /api/users/me/events
+
+The main one: sent on connect, then whenever the followed friend's `nowPlaying` changes (new piece, pause, resume,
+seek), so the player follows right away instead of every 5 seconds.
+
+```json
+{ "username": "getty", "serverTime": "2026-11-29T18:04:31.412Z", "nowPlaying": FriendListen | null, "endedReason": null }
+```
+
+- `nowPlaying` null means the friend paused, went offline or is playing a private piece; the caller's player pauses
+  and waits.
+- When it ends, one last event with `"username": null` and `endedReason`: `"STOPPED"` (the caller stopped or played
+  something else), `"FRIEND_TURNED_OFF"`, `"NOT_FRIENDS"` or `"OFFLINE"`. `endedReason` is null otherwise. On connect
+  with nothing going on, `{ "username": null, "endedReason": null }`.
+
+### `listeners` event: who's listening along with you
+
+Sent on connect and whenever it changes, so the player can show "Muaz is Listening Along":
+
+```json
+{ "listeners": [PlaylistOwner] }
+```
+
+Empty when nobody is. `PlaylistOwner` is the existing `{ userId, username, pfpUrl }`.
+
+### `allowListenAlong`: letting people turn it off
+
+Not everyone wants friends following their music live.
+
+- `PUT /api/users/me/listen-along-setting` with `{ "allowListenAlong": false }`, returning the same body. Default
+  `true`. `400 INVALID_FIELD` on a non-boolean. Turning it off ends everyone's listening along with them.
+- `allowListenAlong` on `GET /api/users/settings`, next to `followsVisibility`.
+- `canListenAlong` (boolean) on each `Friend` in `GET /api/users/me/friends`: false when that friend turned it off. The
+  frontend only shows the button when it's true, and treats a missing field as true.
 
 ______________________________________________________
 

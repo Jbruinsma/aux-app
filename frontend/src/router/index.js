@@ -12,6 +12,7 @@ import PlaylistDetail from '@/views/PlaylistDetail.vue'
 import AddMusic from '@/views/AddMusic.vue'
 import UploadMusic from '@/views/UploadMusic.vue'
 import AddFriends from '@/views/AddFriends.vue'
+import FriendsPage from '@/views/FriendsPage.vue'
 import EditPlaylist from '@/views/EditPlaylist.vue'
 import Onboarding from '@/views/Onboarding.vue'
 import Discover from '@/views/Discover.vue'
@@ -67,7 +68,13 @@ const routes = [
     meta: { nav: 'Explore' },
     beforeEnter: () => (useUserStore().loggedIn ? true : { name: 'Login' }),
   },
-  ...['Friends', 'Charts'].map((title) => ({
+  {
+    path: '/friends',
+    name: 'Friends',
+    component: FriendsPage,
+    beforeEnter: () => (useUserStore().loggedIn ? true : { name: 'Login' }),
+  },
+  ...['Charts'].map((title) => ({
     path: `/${title.toLowerCase()}`,
     name: title,
     component: ComingSoon,
