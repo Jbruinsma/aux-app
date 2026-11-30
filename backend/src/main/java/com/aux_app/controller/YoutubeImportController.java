@@ -47,7 +47,7 @@ public class YoutubeImportController {
             summary = "Start importing a YouTube video's audio",
             description = """
                     Phase one of uploading from YouTube. JSON body: `url`, a link to one video. The server checks the
-                    video (30 seconds to 10 minutes, not live) and converts its audio to MP3 in the background; poll
+                    video (30 seconds to 13 minutes, not live) and converts its audio to MP3 in the background; poll
                     `GET /api/imports/youtube/{importId}` until `status` is READY or FAILED (usually 10-60 seconds).
                     Phase two is the normal `POST /api/music-pieces/create`, with `importId` in place of `mp3File`.
                     A READY import is kept for 30 minutes. At most 2 running and 5 unused imports per user, and 20 per hour.

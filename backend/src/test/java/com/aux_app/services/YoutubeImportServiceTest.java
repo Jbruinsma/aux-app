@@ -226,7 +226,7 @@ class YoutubeImportServiceTest {
 
     @Test
     void lengthAndLiveAreCheckedBeforeDownloading() throws Exception {
-        info(ID, 601.0, "not_live");
+        info(ID, 781.0, "not_live");
         assertFailed(service.start(tester, "https://youtu.be/" + ID), "AUDIO_TOO_LONG");
         // One yt-dlp run (the info), no download
         assertEquals(1, Files.readAllLines(fixtures.resolve("args")).stream().filter("---"::equals).count());

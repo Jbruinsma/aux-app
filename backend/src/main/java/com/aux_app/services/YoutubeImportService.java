@@ -81,14 +81,14 @@ public class YoutubeImportService {
     static final Duration FAILED_TTL = Duration.ofMinutes(10);
     // Imports are slow and use the whole CPU while ffmpeg runs, so they're capped well below the request rate limit
     static final int MAX_IN_FLIGHT_PER_USER = 2;
-    // READY imports hold up to 25MB of disk each until used, discarded or expired
+    // READY imports hold up to 32MB of disk each until used, discarded or expired
     static final int MAX_HELD_PER_USER = 5;
     static final int MAX_STARTS_PER_HOUR = 20;
     static final int MAX_QUEUED = 8;
     // yt-dlp's info JSON lists every format; a few MB at most
     static final long MAX_INFO_BYTES = 16L * 1024 * 1024;
     // Same cap as an uploaded MP3 (spring.servlet.multipart.max-file-size)
-    static final long MAX_MP3_BYTES = 25L * 1024 * 1024;
+    static final long MAX_MP3_BYTES = 32L * 1024 * 1024;
     private static final int STDERR_TAIL_BYTES = 4096;
     private static final String AUDIO_FILE = "audio.mp3";
 
@@ -474,7 +474,7 @@ public class YoutubeImportService {
                     "Track must be at least " + UploadService.MIN_TRACK_SECONDS + " seconds", "url");
         }
         if (duration > UploadService.MAX_TRACK_SECONDS) {
-            throw new AuxException(HttpStatus.BAD_REQUEST, "AUDIO_TOO_LONG", "Track must be at most 10 minutes", "url");
+            throw new AuxException(HttpStatus.BAD_REQUEST, "AUDIO_TOO_LONG", "Track must be at most 13 minutes", "url");
         }
         return info;
     }
@@ -484,7 +484,7 @@ public class YoutubeImportService {
         int exit = exec(job, command(job, List.of(
                 "--format", "bestaudio/best",
                 "--extract-audio", "--audio-format", "mp3", "--audio-quality", "0",
-                // Source size, before conversion; 10 minutes of YouTube audio is ~10MB
+                // Source size before conversion. The MP3 is capped separately after conversion.
                 "--max-filesize", "60M",
                 // Checked again in case the video changed since fetchInfo
                 "--match-filter", "duration >= " + UploadService.MIN_TRACK_SECONDS
@@ -602,7 +602,7 @@ public class YoutubeImportService {
     }
 
     private static AuxException tooLarge() {
-        return new AuxException(HttpStatus.CONTENT_TOO_LARGE, "AUDIO_TOO_LARGE", "The audio would be over 25MB", "url");
+        return new AuxException(HttpStatus.CONTENT_TOO_LARGE, "AUDIO_TOO_LARGE", "The audio would be over 32MB", "url");
     }
 
     private static String tail(Path file) {

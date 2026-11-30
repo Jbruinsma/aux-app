@@ -88,7 +88,7 @@ public class AlbumController {
     @ApiResponse(responseCode = "400", description = "Missing or bad field, including no cover for a new album (code INVALID_FIELD), or unreadable or too small cover (codes INVALID_IMAGE, IMAGE_TOO_SMALL)")
     @ApiResponse(responseCode = "404", description = "Artist not found (code ARTIST_NOT_FOUND)")
     @ApiResponse(responseCode = "409", description = "Someone created the same album at the same moment; retry (code CONFLICT)")
-    @ApiResponse(responseCode = "413", description = "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)")
+    @ApiResponse(responseCode = "413", description = "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)")
     @ApiResponse(responseCode = "415", description = "Cover is not a JPEG or PNG (code UNSUPPORTED_IMAGE_TYPE)")
     public AlbumDetails createAlbum(
             @Parameter(description = "Public id of the artist", example = "a_8f3k2Q") @PathVariable String artistId,
@@ -160,7 +160,7 @@ public class AlbumController {
     @ApiResponse(responseCode = "403", description = "Caller didn't create the album or its artist (code NOT_ALBUM_EDITOR)")
     @ApiResponse(responseCode = "404", description = "Album not found (code ALBUM_NOT_FOUND)")
     @ApiResponse(responseCode = "409", description = "The artist already has an album with that name (code ALBUM_NAME_TAKEN)")
-    @ApiResponse(responseCode = "413", description = "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)")
+    @ApiResponse(responseCode = "413", description = "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)")
     @ApiResponse(responseCode = "415", description = "Cover is not a JPEG or PNG (code UNSUPPORTED_IMAGE_TYPE)")
     public AlbumDetails editAlbum(
             @Parameter(description = "Public id of the album", example = "l_4Hq9xT") @PathVariable String albumId,

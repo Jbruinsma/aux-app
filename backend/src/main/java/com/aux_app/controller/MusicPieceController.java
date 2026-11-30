@@ -114,7 +114,7 @@ public class MusicPieceController {
                     - `artistId` (required): id of an existing artist.
                     - `isPublic`: `true` or `false`, defaults to `false`. A private piece is only playable by its
                       uploader, and by the other collaborators on private playlists the uploader adds it to.
-                    - `mp3File`: an MP3, at most 25MB, 30 seconds to 10 minutes long. Counts toward the caller's 2GB
+                    - `mp3File`: an MP3, at most 32MB, 30 seconds to 13 minutes long. Counts toward the caller's 2GB
                       storage quota.
                     - `importId`: a READY YouTube import (`POST /api/imports/youtube`), in place of `mp3File`. Send
                       exactly one of the two. Same limits and quota as an upload. Used up once the piece is created;
@@ -133,7 +133,7 @@ public class MusicPieceController {
     @ApiResponse(responseCode = "403", description = "`importId` sent by someone who isn't a tester or admin (code YOUTUBE_IMPORT_FORBIDDEN)")
     @ApiResponse(responseCode = "404", description = "Artist not found (code ARTIST_NOT_FOUND), album not found (code ALBUM_NOT_FOUND), or no such import (code IMPORT_NOT_FOUND)")
     @ApiResponse(responseCode = "409", description = "Import not READY (code IMPORT_NOT_READY), or already being used by another request (code IMPORT_IN_USE)")
-    @ApiResponse(responseCode = "413", description = "Upload would pass the 2GB storage quota (code STORAGE_QUOTA_EXCEEDED), cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)")
+    @ApiResponse(responseCode = "413", description = "Upload would pass the 2GB storage quota (code STORAGE_QUOTA_EXCEEDED), cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)")
     @ApiResponse(responseCode = "415", description = "File is not an MP3 (code UNSUPPORTED_AUDIO_TYPE), or cover is not a JPEG or PNG (code UNSUPPORTED_IMAGE_TYPE)")
     public MusicPieceOverview createMusicPiece(
             @CurrentUser UserEntity user,
@@ -302,7 +302,7 @@ public class MusicPieceController {
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "400", description = "Bad field, including `albumId` with `removeFromAlbum` or `coverImage` with `useAlbumCover=true` (code INVALID_FIELD), album of another artist (code ALBUM_ARTIST_MISMATCH), `useAlbumCover=true` for a single (code NOT_IN_ALBUM), or unreadable or too small cover (codes INVALID_IMAGE, IMAGE_TOO_SMALL)")
     @ApiResponse(responseCode = "404", description = "Music piece not found or not the caller's (code MUSIC_PIECE_NOT_FOUND), artist not found (code ARTIST_NOT_FOUND), or album not found (code ALBUM_NOT_FOUND)")
-    @ApiResponse(responseCode = "413", description = "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 25MB (code REQUEST_FAILED)")
+    @ApiResponse(responseCode = "413", description = "Cover over 5MB or 25 megapixels (code IMAGE_TOO_LARGE), or file over 32MB (code REQUEST_FAILED)")
     @ApiResponse(responseCode = "415", description = "Cover is not a JPEG or PNG (code UNSUPPORTED_IMAGE_TYPE)")
     public MusicPieceOverview editMusicPiece(
             @CurrentUser UserEntity user,

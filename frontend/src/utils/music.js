@@ -2,10 +2,10 @@ import { fetchAPI, request } from '@/utils/api.js'
 import { API_BASE_URL } from '@/utils/variables.js'
 import { appendTags } from '@/utils/tags.js'
 
-// The backend's limits for an upload (POST /api/music-pieces/create); checked here first to save a 25MB round trip
-export const MAX_MP3_BYTES = 25 * 1024 * 1024
+// The backend's limits for an upload (POST /api/music-pieces/create); checked here first to save a 32MB round trip
+export const MAX_MP3_BYTES = 32 * 1024 * 1024
 export const MIN_SECONDS = 30
-export const MAX_SECONDS = 10 * 60
+export const MAX_SECONDS = 13 * 60
 export const TITLE_MAX = 200
 export const ARTIST_NAME_MAX = 100
 
@@ -14,8 +14,8 @@ export const UPLOAD_ERRORS = {
   UNSUPPORTED_AUDIO_TYPE: "That file isn't an MP3. Choose an MP3 file.",
   INVALID_AUDIO: "We couldn't read that MP3. It may be damaged; try another file.",
   AUDIO_TOO_SHORT: 'That song is too short. Songs need to be at least 30 seconds long.',
-  AUDIO_TOO_LONG: 'That song is too long. Songs can be up to 10 minutes long.',
-  REQUEST_FAILED: 'That file is too big. MP3s can be up to 25MB.',
+  AUDIO_TOO_LONG: 'That song is too long. Songs can be up to 13 minutes long.',
+  REQUEST_FAILED: 'That file is too big. MP3s can be up to 32MB.',
   STORAGE_QUOTA_EXCEEDED: "This upload would go over your 2GB of storage. Delete some uploads first.",
   ARTIST_NOT_FOUND: "That artist doesn't exist anymore. Choose the artist again.",
 }

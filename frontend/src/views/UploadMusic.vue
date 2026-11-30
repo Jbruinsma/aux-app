@@ -77,7 +77,7 @@
                 />
                 <button type="button" class="btn secondary" :disabled="!youtubeUrl.trim() || startingImport" @click="getAudio">{{ startingImport ? 'Starting…' : 'Get audio' }}</button>
               </div>
-              <p id="youtube-hint" class="hint">A link to one YouTube video, 30 seconds to 10 minutes long. Getting the audio usually takes under a minute. It counts toward your 2GB of storage once uploaded.</p>
+              <p id="youtube-hint" class="hint">A link to one YouTube video, 30 seconds to 13 minutes long. Getting the audio usually takes under a minute. It counts toward your 2GB of storage once uploaded.</p>
             </template>
             <template v-else>
               <div class="file-row">
@@ -94,7 +94,7 @@
                 <span v-if="checkingMp3" class="file-meta">Checking…</span>
                 <span v-else-if="mp3File" class="file-meta">{{ mp3File.name }} · {{ formatLength(mp3Seconds) }} · {{ formatSize(mp3File.size) }}</span>
               </div>
-              <p id="mp3-hint" class="hint">An MP3 up to 25MB, between 30 seconds and 10 minutes long. Uploads count toward your 2GB of storage.</p>
+              <p id="mp3-hint" class="hint">An MP3 up to 32MB, between 30 seconds and 13 minutes long. Uploads count toward your 2GB of storage.</p>
             </template>
           </div>
 

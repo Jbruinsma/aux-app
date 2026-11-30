@@ -175,8 +175,8 @@ class UploadServiceTest {
 
     @Test
     void mp3DurationLimitsAreEnforced() {
-        assertEquals(600, UploadService.parseMp3(mp3Frames(MPEG1_128K, 600)).durationSeconds());
-        assertMp3Rejected(mp3Frames(MPEG1_128K, 601), HttpStatus.BAD_REQUEST, "AUDIO_TOO_LONG");
+        assertEquals(780, UploadService.parseMp3(mp3Frames(MPEG1_128K, 780)).durationSeconds());
+        assertMp3Rejected(mp3Frames(MPEG1_128K, 781), HttpStatus.BAD_REQUEST, "AUDIO_TOO_LONG");
         assertMp3Rejected(mp3Frames(MPEG1_128K, 4), HttpStatus.BAD_REQUEST, "AUDIO_TOO_SHORT");
     }
 
