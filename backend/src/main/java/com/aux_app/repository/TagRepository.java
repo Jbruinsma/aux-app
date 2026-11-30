@@ -70,4 +70,42 @@ public interface TagRepository extends JpaRepository<TagEntity, String> {
             LIMIT :limit
             """, nativeQuery = true)
     List<String> suggest(@Param("prefix") String prefix, @Param("limit") int limit);
+
+    // Each of `tags` (already normalized) with its top :perTag artists, most played in public pieces carrying the tag
+    // since :since (epoch millis) first, then the artist with the newest such piece. An uploader's plays of their own
+    // piece don't count, as in MusicPieceRepository.findTagPieceRows. A tag with no public pieces has no rows.
+    // played_at is millis when the app writes it, text in seeded rows, so both are read.
+    @Query(value = """
+            WITH tag_artists AS (
+                SELECT t.tag, mp.artist_id, COUNT(pe.play_event_id) AS plays, MAX(mp.created_at) AS newest
+                FROM tags t
+                JOIN music_piece_tags mpt ON mpt.tag_id = t.tag_id
+                JOIN music_pieces mp ON mp.music_piece_id = mpt.music_piece_id AND mp.is_public = 1
+                LEFT JOIN play_events pe ON pe.music_piece_id = mp.music_piece_id
+                     AND pe.user_id <> mp.uploader_user_id
+                     AND (CASE typeof(pe.played_at) WHEN 'integer' THEN pe.played_at
+                          ELSE unixepoch(pe.played_at) * 1000 END) >= :since
+                WHERE t.tag IN (:tags)
+                GROUP BY t.tag, mp.artist_id
+            ),
+            ranked AS (
+                SELECT tag, artist_id,
+                       ROW_NUMBER() OVER (PARTITION BY tag ORDER BY plays DESC, newest DESC, artist_id) AS place
+                FROM tag_artists
+            )
+            SELECT r.tag AS tag, a.public_id AS artistId, a.artist_name AS artistName, a.artist_pfp_url AS artistPfpUrl
+            FROM ranked r
+            JOIN artists a ON a.artist_id = r.artist_id
+            WHERE r.place <= :perTag
+            ORDER BY r.tag, r.place
+            """, nativeQuery = true)
+    List<TagArtistRow> findTopArtists(@Param("tags") List<String> tags, @Param("since") long since,
+                                      @Param("perTag") int perTag);
+
+    interface TagArtistRow {
+        String getTag();
+        String getArtistId();
+        String getArtistName();
+        String getArtistPfpUrl();
+    }
 }

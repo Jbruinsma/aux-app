@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explore: genre tiles colored by their top artist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
+<style>
+:root,[data-theme="light"]{--focus-ring:#6a4778;--ink:#222222;--ink-muted:#6b6b6b;--line:#e5e5e5;--line-strong:#8a8a8a;--link:#6a4778;--on-primary:#ffffff;--primary:#6a4778;--purple:#6a4778;--purple-hover:#573a63;--purple-soft:#f1ecf3;--surface:#ffffff;--surface-alt:#f5f5f5;--tile-hover:48%;--tile-in:30%;--white:#ffffff}
+[data-theme="dark"]{--focus-ring:#b593c4;--ink:#f2f2f2;--ink-muted:#a3a3a3;--line:#2e2e2e;--line-strong:#6b6b6b;--link:#b593c4;--on-primary:#ffffff;--primary:#6a4778;--purple:#6a4778;--purple-hover:#7d5a8c;--purple-soft:#2a2030;--surface:#121212;--surface-alt:#1e1e1e;--tile-hover:52%;--tile-in:36%;--white:#ffffff}
+:root{--dur-fast:150ms;--ease:cubic-bezier(.2,0,0,1);--font-sans:Montserrat, "Segoe UI", Helvetica, Arial, sans-serif;--radius-md:6px;--radius-pill:999px;--radius-sm:3px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px}
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--surface-alt);color:var(--ink);font:400 16px/24px var(--font-sans);margin:0}
+button,input{color:inherit;font:inherit}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+ul,ol{list-style:none;margin:0;padding:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Page around the frames */
+.page{margin:0 auto;max-width:1680px;padding:var(--space-8) var(--space-6)}
+.page-head{align-items:flex-start;display:flex;flex-wrap:wrap;gap:var(--space-4);justify-content:space-between}
+.page-head h1{font:700 28px/34px var(--font-sans)}
+.page-head p{color:var(--ink-muted);font:500 14px/20px var(--font-sans);max-width:760px}
+.theme-btn{background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-sm);cursor:pointer;font:600 14px/20px var(--font-sans);padding:10px 18px}
+.label{font:700 20px/28px var(--font-sans);margin:var(--space-8) 0 var(--space-2)}
+.label-sub{color:var(--ink-muted);font:500 14px/20px var(--font-sans);margin-bottom:var(--space-4);max-width:760px}
+.stage{display:flex;flex-wrap:wrap;gap:var(--space-8);justify-content:center}
+.stage figure{margin:0}
+.stage figcaption{color:var(--ink-muted);font:600 12px/16px var(--font-sans);margin-top:var(--space-3);text-align:center}
+.notes{display:grid;gap:var(--space-6);grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:var(--space-8)}
+.notes section{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-4)}
+.notes h2{font:700 20px/28px var(--font-sans);margin-bottom:var(--space-2)}
+.notes ul{font:500 14px/20px var(--font-sans);list-style:disc;padding-left:20px}
+.notes li+li{margin-top:var(--space-2)}
+.notes code{background:var(--surface-alt);border-radius:var(--radius-sm);font:600 13px/20px var(--font-sans);padding:1px 6px}
+
+/* Frames */
+.browser{background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);height:640px;overflow:hidden;width:100%}
+.browser-bar{align-items:center;background:var(--surface-alt);border-bottom:1px solid var(--line);display:flex;gap:6px;height:32px;padding:0 var(--space-3)}
+.browser-bar span{background:var(--line-strong);border-radius:var(--radius-pill);height:10px;width:10px}
+.phone{background:var(--surface);border:8px solid #111111;border-radius:44px;height:844px;overflow:hidden;position:relative;width:390px}
+.app{container-type:inline-size;height:100%;overflow-y:auto;scrollbar-width:none}
+.browser .app{height:calc(100% - 32px)}
+.phone .app{height:calc(100% - 47px);margin-top:47px}
+
+/* App header, as it ships: full width with page gutters */
+.top{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.topin{align-items:center;display:flex;gap:var(--space-6);padding:var(--space-4) var(--space-8)}
+.logo{color:var(--primary);flex:1;font:800 24px/1 var(--font-sans);letter-spacing:-.02em}
+[data-theme="dark"] .logo{color:var(--link)}
+.nav{display:flex;gap:var(--space-4)}
+.nav span{border-bottom:3px solid transparent;color:var(--ink);font:600 14px/20px var(--font-sans);padding:var(--space-1) 0}
+.nav span.on{border-bottom-color:var(--primary);color:var(--link)}
+.acts{align-items:center;border-left:1px solid var(--line);display:flex;gap:var(--space-4);padding-left:var(--space-6)}
+.av{background:#1b1b1b;border-radius:var(--radius-pill);height:32px;width:32px}
+.logout{color:var(--link);font:600 14px/20px var(--font-sans)}
+
+/* Page body */
+.wrap{padding:0 var(--space-8)}
+.hero{padding:var(--space-8) 0 var(--space-1)}
+.hero h1{font:700 28px/34px var(--font-sans)}
+.hero .meta{margin-top:var(--space-1)}
+.meta{color:var(--ink-muted);font:500 14px/20px var(--font-sans)}
+.block{border-bottom:1px solid var(--line);padding:var(--space-8) 0}
+.head{align-items:flex-end;display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-6);justify-content:space-between;margin-bottom:var(--space-6)}
+.head h2{font:700 20px/28px var(--font-sans)}
+.see-all{color:var(--link);font:600 14px/20px var(--font-sans);text-decoration:none}
+.see-all:hover{text-decoration:underline}
+.search-bar{background:var(--surface);border-bottom:1px solid var(--line);padding:var(--space-4) 0;position:sticky;top:65px;z-index:4}
+.search{display:block;max-width:640px;position:relative}
+.search svg{color:var(--ink-muted);left:var(--space-3);pointer-events:none;position:absolute;top:50%;transform:translateY(-50%)}
+.search input{background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-sm);color:var(--ink);font:400 16px/24px var(--font-sans);padding:8px var(--space-3) 8px 40px;width:100%}
+.empty-top{border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-4)}
+.empty-top p:first-child{font:600 16px/24px var(--font-sans)}
+
+/* Genre tiles. Same box as today; --tile is the most prominent color of the top artist's photo (coverColor.js).
+   The photo fills the right of the box and fades into that color; the note sits in the top-left corner in a deeper shade of it */
+.tags{display:grid;gap:var(--space-3);grid-template-columns:repeat(6,minmax(0,1fr))}
+.tag{align-items:flex-end;background:var(--purple-soft);border-radius:var(--radius-md);color:var(--ink);display:flex;height:96px;isolation:isolate;overflow:hidden;padding:var(--space-3);position:relative;text-decoration:none;transition:background var(--dur-fast) var(--ease)}
+.tag.tinted{background:color-mix(in srgb,var(--tile) var(--tile-in),var(--surface))}
+.tag:hover{background:var(--primary);color:var(--on-primary)}
+.tag.tinted:hover{background:color-mix(in srgb,var(--tile) var(--tile-hover),var(--surface));color:var(--ink)}
+.tag-photo{height:100%;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 70%);mask-image:linear-gradient(to right,transparent 0%,#000 70%);object-fit:cover;object-position:center 25%;position:absolute;right:0;top:0;transition:transform var(--dur-med) var(--ease);width:62%;z-index:-1}
+.tag:hover .tag-photo{transform:scale(1.04)}
+.tag-text{display:flex;flex-direction:column;max-width:62%;min-width:0}
+.tag-name{font:700 16px/24px var(--font-sans)}
+.tag-artist{font:500 14px/20px var(--font-sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag .note-icon{color:var(--link);opacity:.35;position:absolute;right:-6px;top:-6px}
+.tag:hover .note-icon{color:var(--on-primary)}
+.tag .seam-note{color:var(--link);left:var(--space-3);position:absolute;top:var(--space-3);transition:transform var(--dur-fast) var(--ease)}
+.tag.tinted .seam-note{color:color-mix(in srgb,var(--tile) 65%,var(--ink))}
+.tag:hover .seam-note{transform:rotate(-8deg)}
+
+/* Mini player for context */
+.mini{align-items:center;background:var(--surface-alt);border:1px solid var(--line);border-radius:var(--radius-md);bottom:22px;display:flex;gap:var(--space-3);height:64px;left:8px;padding:0 var(--space-2);position:absolute;right:8px;z-index:6}
+.mini .art{border-radius:var(--radius-sm);flex:none;height:44px;object-fit:cover;width:44px}
+.mini .tx{flex:1;min-width:0}
+.mini .tt{font:600 16px/24px var(--font-sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini .ts{color:var(--ink-muted);font:500 14px/20px var(--font-sans)}
+.mini-play{align-items:center;background:var(--primary);border-radius:var(--radius-pill);color:var(--on-primary);display:flex;flex:none;height:40px;justify-content:center;width:40px}
+.home-ind{background:var(--ink);border-radius:var(--radius-pill);bottom:8px;height:5px;left:50%;opacity:.8;position:absolute;transform:translateX(-50%);width:134px;z-index:7}
+.phone .app>.pad{padding-bottom:110px}
+.mobile-only{display:none}
+
+/* Widths, driven by the frame */
+@container (max-width:1280px){
+  .tags{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container (max-width:900px){
+  .tags{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:720px){
+  .topin{flex-wrap:wrap;gap:0;padding:var(--space-3) var(--space-4) 0}
+  .nav{flex-basis:100%;order:3;padding:var(--space-3) 0 var(--space-2)}
+  .acts{border-left:0;padding-left:0}
+  .wrap{padding:0 var(--space-4)}
+  .hero{padding-top:var(--space-6)}
+  .search-bar{padding:var(--space-2) 0 var(--space-3);top:101px}
+  .block{padding:var(--space-6) 0}
+  .head{margin-bottom:var(--space-4)}
+  .mobile-only{display:inline}
+  .tags{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tags li:nth-child(n+7){display:none}
+  .tag{height:80px}
+  .tag-photo{width:56%}
+  .tag-artist{display:none}
+}
+@media (max-width:440px){.page{padding:var(--space-4)}.phone{border-width:0;border-radius:0;height:100dvh;width:calc(100vw - 32px)}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Explore: genre tiles colored by their top artist</h1>
+      <p>Same boxes as today. Each tile takes its color from its top artist's photo, the same way the full player takes its glow from the cover, with the artist's photo filling the box and a small music note in the corner. Hip-hop and Sad use the real top artists and photos from the live server; the rest are Wikipedia photos standing in, since Aux has no photos for those artists yet. The colors are read from the photos live, with the app's own code. Blues has no songs yet, so it keeps today's purple tile.</p>
+    </div>
+    <button type="button" class="theme-btn" id="theme">Dark mode</button>
+  </header>
+
+  <h2 class="label">Desktop</h2>
+  <p class="label-sub">The photo fills the right of each box and fades into the tile's color. A small note sits in the top-left corner in a deeper shade of that color, marking the tile as a genre. On hover the color deepens, the photo zooms slightly and the note tilts.</p>
+  <div class="browser"><div class="browser-bar"><span></span><span></span><span></span></div><div class="app"></div></div>
+
+  <h2 class="label">Mobile</h2>
+  <div class="stage">
+    <figure><div class="phone"><div class="app"></div><div data-mini></div></div><figcaption>First 6 with See all; the artist's name is dropped to fit</figcaption></figure>
+  </div>
+
+  <div class="notes">
+    <section>
+      <h2>Color</h2>
+      <ul>
+        <li>The color comes from <code>coverColor.js</code>, run on the top artist's photo, so it is already held to a middle lightness.</li>
+        <li>The tile is that color mixed into <code>surface</code>: 30% in light mode, 36% in dark (new <code>--tile-in</code>), and stronger on hover (<code>--tile-hover</code>). Text is always <code>ink</code>, like text over the cover glow, so it passes on any tint.</li>
+        <li>The photo fades in with a mask, the one blend besides the cover glow. No photo, or one that can't be read, means today's <code>purple-soft</code> tile with the plain note.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Layout</h2>
+      <ul>
+        <li>Tiles grow from 72px to 96px tall on desktop (80px on phones) so the photo has room. Text stays on the solid side of the tile.</li>
+        <li>Fixed columns (6, then 4, 3 and 2) so 12 genres fill whole rows, instead of 10 and then 2 on a wide screen.</li>
+        <li>Phones keep the first 6 with See all.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Needs the backend</h2>
+      <ul>
+        <li><code>GET /api/tags</code> returns only names. Each tile needs its top artist (name and photo), most played in the tag over the last 30 days. Something like <code>GET /api/tags/overview</code> returning <code>[{ tag, topArtist: ArtistSummary | null }]</code>.</li>
+        <li>Artist photos need the same R2 CORS headers as covers for the color to be read.</li>
+        <li>Until then the frontend mocks it, per CLAUDE.md.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Style guide changes</h2>
+      <ul>
+        <li>The style guide says purple is the only accent color and the cover glow is the only image-based color. Colored genre tiles would be a second exception, and the guide would need a line for it.</li>
+        <li>To decide: keep the artist's name on desktop tiles, or let the photo speak for itself?</li>
+        <li>On the live server Kendrick Lamar tops Hip-hop, Rap and Mellow, so those tiles would match. Should a tile skip an artist already shown on an earlier tile?</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  // [genre, top artist, photo]. Hip-hop and Sad are the real top artists on the live server; Aux has no photos for
+  // the other genres' artists yet, so those are Wikipedia photos standing in. Blues has no songs, as on the live server.
+  var AUX = 'https://aux.justinabruinsma.com/artist-pfp/';
+  var WIKI = 'https://upload.wikimedia.org/wikipedia/commons/thumb/';
+  var GENRES = [
+    ['Hip-hop', 'Kendrick Lamar', AUX + '7f520b4f-d975-4259-8757-14552aa3f1a8.webp'],
+    ['Rap', 'Travis Scott', WIKI + '3/30/TravisScott-byPhilipRomano_%28cropped%29.jpg/330px-TravisScott-byPhilipRomano_%28cropped%29.jpg'],
+    ['Mellow', 'Frank Ocean', WIKI + 'e/e3/Frank_Ocean_2022_Blonded.jpg/330px-Frank_Ocean_2022_Blonded.jpg'],
+    ['Dark', 'The Weeknd', WIKI + 'a/a0/The_Weeknd_Portrait_by_Brian_Ziff.jpg/330px-The_Weeknd_Portrait_by_Brian_Ziff.jpg'],
+    ['Late night', 'SZA', WIKI + 'f/f4/KendrickSZASPurs230725-19_-_54683179509_%28cropped%29_%28cropped%29.jpg/330px-KendrickSZASPurs230725-19_-_54683179509_%28cropped%29_%28cropped%29.jpg'],
+    ['Sad', 'Kanye West', AUX + 'aaa2527c-ac97-410d-912a-26424ee27916.webp'],
+    ['Afrobeats', 'Burna Boy', WIKI + 'c/ce/Untold_2024_-Burna_Boy_%2853926047977%29_%28cropped%29.jpg/330px-Untold_2024_-Burna_Boy_%2853926047977%29_%28cropped%29.jpg'],
+    ['Alternative', 'Tame Impala', WIKI + '1/13/Tame_Impala_at_Flow_Festival_Helsinki_Aug_10_2019_-24.jpg/330px-Tame_Impala_at_Flow_Festival_Helsinki_Aug_10_2019_-24.jpg'],
+    ['Ambient', 'Brian Eno', WIKI + 'b/b1/Brian_Eno_2015.png/330px-Brian_Eno_2015.png'],
+    ['Angry', 'Death Grips', WIKI + '1/15/Death_grips_2014.jpg/330px-Death_grips_2014.jpg'],
+    ['Blues', '', ''],
+    ['Chill', 'Mac DeMarco', WIKI + 'e/e0/Mac_Demarco_Brooklyn311219-37_%2849411216567%29_%28cropped%29.jpg/330px-Mac_Demarco_Brooklyn311219-37_%2849411216567%29_%28cropped%29.jpg']
+  ];
+  var COVER = 'https://aux.justinabruinsma.com/album-cover/e31c8fca-577f-41c6-92f2-6c8cea0ae807.webp';
+
+  // pickProminentColor and clampLightness from src/utils/coverColor.js, unchanged apart from the syntax
+  function pickProminentColor(px) {
+    var buckets = new Map(), colorful = 0, total = 0, sr = 0, sg = 0, sb = 0;
+    for (var i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 128) continue;
+      var r = px[i], g = px[i + 1], b = px[i + 2], max = Math.max(r, g, b), min = Math.min(r, g, b);
+      total++; sr += r; sg += g; sb += b;
+      if (max < 30 || min > 230 || max - min < 28) continue;
+      colorful++;
+      var key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      var k = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0, score: 0 };
+      k.n++; k.r += r; k.g += g; k.b += b; k.score += 0.35 + (max - min) / max;
+      buckets.set(key, k);
+    }
+    if (!total) return null;
+    var best = null;
+    buckets.forEach(function (k) { if (!best || k.score > best.score) best = k; });
+    var rgb = best && colorful > total * 0.05 ? [best.r / best.n, best.g / best.n, best.b / best.n] : [sr / total, sg / total, sb / total];
+    return '#' + clampLightness(rgb, 0.3, 0.65).map(function (v) { return Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0'); }).join('');
+  }
+  function clampLightness(c, lo, hi) {
+    var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    var l = (max + min) / 2, h = 0, s = 0;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60; if (h < 0) h += 360;
+    }
+    l = Math.min(hi, Math.max(lo, l));
+    var ch = (1 - Math.abs(2 * l - 1)) * s, x = ch * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - ch / 2;
+    var o = h < 60 ? [ch, x, 0] : h < 120 ? [x, ch, 0] : h < 180 ? [0, ch, x] : h < 240 ? [0, x, ch] : h < 300 ? [x, 0, ch] : [ch, 0, x];
+    return [(o[0] + m) * 255, (o[1] + m) * 255, (o[2] + m) * 255];
+  }
+  // Same as the app: draw the photo small, read its pixels, tint the tile. Unreadable photo = plain purple tile
+  function tint(img) {
+    try {
+      var c = document.createElement('canvas'); c.width = c.height = 32;
+      var ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, 32, 32);
+      var hex = pickProminentColor(ctx.getImageData(0, 0, 32, 32).data);
+      var tile = img.closest('.tag');
+      if (hex && tile) { tile.style.setProperty('--tile', hex); tile.classList.add('tinted'); }
+    } catch (e) { /* no CORS headers: leave the tile purple */ }
+  }
+  function corsURL(url) { return url.indexOf(AUX) === 0 ? url + '?aux-cors=2' : url; }
+
+  var PLAY = '<svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>';
+  var MAG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
+  function note(size, cls) { return '<svg class="' + (cls || '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>'; }
+
+  function tile(g) {
+    if (!g[1]) return '<li><a class="tag" href="#"><span class="tag-text"><span class="tag-name">' + g[0] + '</span><span class="tag-artist">No songs yet</span></span>' + note(56, 'note-icon') + '</a></li>';
+    return '<li><a class="tag" href="#" aria-label="' + g[0] + ', top artist ' + g[1] + '"><img class="tag-photo" crossorigin="anonymous" src="' + corsURL(g[2]) + '" alt="">' +
+      note(24, 'seam-note') + '<span class="tag-text"><span class="tag-name">' + g[0] + '</span><span class="tag-artist">' + g[1] + '</span></span></a></li>';
+  }
+  function header() {
+    var nav = ['Music', 'Artists', 'Explore', 'Friends', 'Charts'].map(function (n) { return '<span class="' + (n === 'Explore' ? 'on' : '') + '">' + n + '</span>'; }).join('');
+    return '<header class="top"><div class="topin"><span class="logo">Aux</span><nav class="nav">' + nav + '</nav><div class="acts"><span class="av"></span><span class="logout">Log out</span></div></div></header>';
+  }
+  function page() {
+    return header() + '<main class="pad"><section class="hero"><div class="wrap"><h1>Explore</h1><p class="meta">Search Aux, or find something new.</p></div></section>' +
+      '<div class="search-bar"><div class="wrap"><label class="search">' + MAG + '<input type="search" placeholder="Search people, music and playlists" aria-label="Search Aux"></label></div></div>' +
+      '<div class="wrap"><section class="block"><div class="head"><h2>Genres and moods</h2><a class="see-all mobile-only" href="#">See all</a></div><ul class="tags">' +
+      GENRES.map(tile).join('') + '</ul></section>' +
+      '<section class="block"><div class="head"><div><h2>Top this week</h2><p class="meta">The most played songs on Aux in the last 7 days.</p></div></div>' +
+      '<div class="empty-top"><p>Nothing played this week yet</p><p class="meta">Songs show up here once people start playing them.</p></div></section></div></main>';
+  }
+
+  document.querySelectorAll('.app').forEach(function (app) { app.innerHTML = page(); });
+  document.querySelectorAll('.tag img').forEach(function (img) {
+    if (img.complete && img.naturalWidth) tint(img); else img.addEventListener('load', function () { tint(img); });
+  });
+  document.querySelectorAll('[data-mini]').forEach(function (m) {
+    m.outerHTML = '<div class="mini"><img class="art" src="' + COVER + '" alt=""><span class="tx"><p class="tt">The Recipe ft. Dr. Dre</p><p class="ts">Kendrick Lamar</p></span><span class="mini-play">' + PLAY + '</span></div><span class="home-ind"></span>';
+  });
+
+  var root = document.documentElement, btn = document.getElementById('theme');
+  try { var s = localStorage.getItem('aux-theme'); if (s === 'dark' || s === 'light') root.setAttribute('data-theme', s); } catch (e) {}
+  function sync() { btn.textContent = root.getAttribute('data-theme') === 'dark' ? 'Light mode' : 'Dark mode'; }
+  sync();
+  btn.addEventListener('click', function () {
+    var n = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', n); sync();
+    try { localStorage.setItem('aux-theme', n); } catch (e) {}
+  });
+})();
+</script>
+</body>
+</html>

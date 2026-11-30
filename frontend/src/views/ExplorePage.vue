@@ -118,12 +118,22 @@
             <EmptyState v-else-if="tags.loading" tone="loading" title="Loading genres and moods…" />
             <ul v-else class="tags" :class="{ collapsed: !tagsExpanded }">
               <li v-for="tag in tags.items" :key="tag">
-                <router-link class="tag" :to="{ name: 'ExploreTag', params: { tag } }">
-                  <span>{{ tagLabel(tag) }}</span>
-                  <svg class="tag-icon" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <router-link
+                  class="tag"
+                  :class="{ 'has-photo': tilePhoto(tag), tinted: tileColors[tag] }"
+                  :style="tileColors[tag] ? { '--tile': tileColors[tag] } : null"
+                  :to="{ name: 'ExploreTag', params: { tag } }"
+                >
+                  <img v-if="tilePhoto(tag)" class="tag-photo" :src="tilePhoto(tag)" alt="" />
+                  <svg :class="tilePhoto(tag) ? 'corner-note' : 'tag-icon'" :width="tilePhoto(tag) ? 24 : 56" :height="tilePhoto(tag) ? 24 : 56"
+                       viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                       stroke-linejoin="round" aria-hidden="true">
                     <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
                   </svg>
+                  <span class="tag-text">
+                    <span class="tag-name">{{ tagLabel(tag) }}</span>
+                    <span v-if="tileArtists[tag]" class="tag-artist">{{ tileArtists[tag].artistName }}</span>
+                  </span>
                 </router-link>
               </li>
             </ul>
@@ -238,9 +248,10 @@ import TrackRows from '@/components/TrackRows.vue'
 import { useMusicStore } from '@/stores/music.js'
 import { useUserStore } from '@/stores/user.js'
 import { fetchAPI } from '@/utils/api.js'
+import { coverColor } from '@/utils/coverColor.js'
 import { fetchDiscover } from '@/utils/discover.js'
 import { resolveCoverURL } from '@/utils/display.js'
-import { fetchTopPieces, fetchTopTags, tagLabel } from '@/utils/explore.js'
+import { fetchTagOverview, fetchTopPieces, fetchTopTags, pickTileArtists, tagLabel } from '@/utils/explore.js'
 import { compatibilityLevel, nameSeparator } from '@/utils/matches.js'
 import { STREAM_RETRY, useStreamRow } from '@/utils/streamRow.js'
 import { API_BASE_URL } from '@/utils/variables.js'
@@ -297,9 +308,30 @@ async function load(state, fetcher, what, shape = (items) => items) {
   }
 }
 
-onMounted(() => {
-  load(tags, fetchTopTags, 'genres and moods', (items) => items.slice(0, TAG_COUNT))
+// Each tile shows one of its tag's top artists, never one already on an earlier tile, and takes its color from that
+// artist's photo the way the full player takes its glow from the cover
+const tileArtists = reactive({})
+const tileColors = reactive({})
+const tilePhoto = (tag) => (tileArtists[tag]?.artistPfpUrl ? resolveCoverURL(tileArtists[tag].artistPfpUrl) : '')
+
+async function loadTileArtists() {
+  let overview
+  try {
+    overview = (await fetchTagOverview()) ?? []
+  } catch {
+    return // The tiles stay plain
+  }
+  pickTileArtists(tags.items, overview).forEach((artist, i) => {
+    const tag = tags.items[i]
+    tileArtists[tag] = artist
+    if (artist?.artistPfpUrl) coverColor(resolveCoverURL(artist.artistPfpUrl)).then((hex) => { if (hex) tileColors[tag] = hex })
+  })
+}
+
+onMounted(async () => {
   load(top, fetchTopPieces, "this week's top songs")
+  await load(tags, fetchTopTags, 'genres and moods', (items) => items.slice(0, TAG_COUNT))
+  if (tags.items.length) loadTileArtists()
 })
 
 // More like: Discover, seeded with the latest song from the `recents` event
@@ -429,12 +461,23 @@ h2 { font: 700 20px/28px var(--font-sans); margin: 0; }
 .tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .count { margin: calc(var(--space-3) * -1) 0 var(--space-4); }
 
-.tags { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); list-style: none; margin: 0; padding: 0; }
-.tag { align-items: flex-end; background: var(--purple-soft); border-radius: var(--radius-md); color: var(--link); display: flex; font: 700 16px/24px var(--font-sans); height: 72px; overflow: hidden; padding: var(--space-3); position: relative; text-decoration: none; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.tags { display: grid; gap: var(--space-3); grid-template-columns: repeat(6, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.tag { align-items: flex-end; background: var(--purple-soft); border-radius: var(--radius-md); color: var(--link); display: flex; height: 96px; isolation: isolate; overflow: hidden; padding: var(--space-3); position: relative; text-decoration: none; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .tag:hover { background: var(--primary); color: var(--on-primary); }
 .tag:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.tag span { position: relative; }
+.tag.tinted { background: color-mix(in srgb, var(--tile) var(--tile-in), var(--surface)); color: var(--ink); }
+.tag.tinted:hover { background: color-mix(in srgb, var(--tile) var(--tile-hover), var(--surface)); color: var(--ink); }
+.tag-text { display: flex; flex-direction: column; min-width: 0; position: relative; }
+.has-photo .tag-text { max-width: 62%; }
+.tag-name { font: 700 16px/24px var(--font-sans); }
+.tag-artist { font: 500 14px/20px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-icon { opacity: 0.35; position: absolute; right: -6px; top: -6px; }
+/* The photo fills the right of the tile and fades into its color */
+.tag-photo { height: 100%; -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 70%); mask-image: linear-gradient(to right, transparent 0%, #000 70%); object-fit: cover; object-position: center 25%; position: absolute; right: 0; top: 0; transition: transform var(--dur-med) var(--ease); width: 62%; z-index: -1; }
+.tag:hover .tag-photo { transform: scale(1.04); }
+.corner-note { color: var(--link); left: var(--space-3); position: absolute; top: var(--space-3); transition: color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+.tag:hover .corner-note { color: var(--on-primary); transform: rotate(-8deg); }
+.tag.tinted .corner-note { color: color-mix(in srgb, var(--tile) 65%, var(--ink)); }
 
 .top-columns { column-gap: var(--space-8); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
@@ -471,7 +514,11 @@ h2 { font: 700 20px/28px var(--font-sans); margin: 0; }
 .below .big-grid { gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .more { margin-top: var(--space-6); }
 
+@media (max-width: 1280px) {
+  .tags { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 1000px) {
+  .tags { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .top-columns { grid-template-columns: minmax(0, 1fr); }
   .top-rest :deep(.tr:first-child) { border-top: 0; }
 }
@@ -482,6 +529,9 @@ h2 { font: 700 20px/28px var(--font-sans); margin: 0; }
   .block { padding: var(--space-6) 0; }
   .section-head { margin-bottom: var(--space-4); }
   .tags { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tag { height: 80px; }
+  .tag-photo { width: 56%; }
+  .tag-artist { display: none; }
   .tags.collapsed li:nth-child(n + 7) { display: none; }
   .top-columns.collapsed .top-rest { display: none; }
   .matches { grid-template-columns: minmax(0, 1fr); }

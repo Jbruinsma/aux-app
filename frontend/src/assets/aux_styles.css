@@ -20,6 +20,9 @@
   /* How strongly the cover color shows behind the full players: at the cover, and halfway out */
   --glow-in: 60%;
   --glow-mid: 24%;
+  /* How strongly a genre tile on Explore takes its top artist's photo color: at rest and on hover */
+  --tile-in: 30%;
+  --tile-hover: 48%;
 }
 
 [data-theme='dark'] {
@@ -41,6 +44,8 @@
   --success: #6ccb9a;
   --glow-in: 70%;
   --glow-mid: 30%;
+  --tile-in: 36%;
+  --tile-hover: 52%;
 }
 
 :root {
