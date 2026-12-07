@@ -125,3 +125,28 @@ it('puts the old choice back when saving fails', async () => {
   expect(wrapper.get('input[name="follows-visibility"][value="EVERYONE"]').element.checked).toBe(true)
   expect(wrapper.get('[role="alert"]').text()).toContain("We couldn't save who can see your followers")
 })
+
+it('lets you choose who sees what you listen to and who can Listen Along, and remembers it on this browser', async () => {
+  localStorage.clear()
+  route.params = { tab: 'profile' }
+  wrapper = mount(Settings, { global: { stubs: { AppHeader: true, AppFooter: true, RouterLink: { template: '<a><slot /></a>' } } } })
+  await flushPromises()
+  const see = (id) => wrapper.get(`input[name="listening-visibility"][value="${id}"]`)
+  const along = (id) => wrapper.get(`input[name="listen-along-audience"][value="${id}"]`)
+  expect(wrapper.findAll('input[name="listening-visibility"]').map((input) => input.element.value)).toEqual(['EVERYONE', 'FOLLOWERS', 'FOLLOWING', 'FRIENDS', 'NO_ONE'])
+  expect(see('FRIENDS').element.checked).toBe(true)
+  expect(along('FRIENDS').element.checked).toBe(true)
+
+  await see('EVERYONE').trigger('change')
+  await along('NO_ONE').trigger('change')
+  expect(see('EVERYONE').element.checked).toBe(true)
+  expect(along('NO_ONE').element.checked).toBe(true)
+  expect(JSON.parse(localStorage.getItem('listeningPrivacy:u1'))).toEqual({ listeningVisibility: 'EVERYONE', listenAlongAudience: 'NO_ONE' })
+  wrapper.unmount()
+
+  wrapper = mount(Settings, { global: { stubs: { AppHeader: true, AppFooter: true, RouterLink: { template: '<a><slot /></a>' } } } })
+  await flushPromises()
+  expect(see('EVERYONE').element.checked).toBe(true)
+  expect(along('NO_ONE').element.checked).toBe(true)
+  localStorage.clear()
+})

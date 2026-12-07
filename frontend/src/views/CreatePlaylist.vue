@@ -42,7 +42,7 @@
         <div class="side">
           <form v-if="step === 'NAME'" class="step" @submit.prevent="toCoverStep">
             <p class="eyebrow">Step 1 of 3</p>
-            <h1 ref="heading" tabindex="-1">Name your playlist</h1>
+            <h1 ref="heading" tabindex="-1">Name Your Playlist</h1>
             <p class="lead">You can change the name and who can see it later.</p>
 
             <label class="label" for="playlist-name">Name</label>
@@ -84,7 +84,7 @@
               <svg class="icon" viewBox="0 0 24 24" aria-label="Name set"><path d="M20 6 9 17l-5-5" /></svg>
             </p>
             <p class="eyebrow">Step 2 of 3</p>
-            <h1 ref="heading" tabindex="-1">Add a cover</h1>
+            <h1 ref="heading" tabindex="-1">Add a Cover</h1>
             <p id="cover-hint" class="lead">A JPEG or PNG, at least 256 × 256 pixels and up to 5MB. We'll crop it to a square.</p>
 
             <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -97,7 +97,7 @@
 
           <form v-else class="step" @submit.prevent="createPlaylist">
             <p class="eyebrow">Step 3 of 3</p>
-            <h1 ref="heading" tabindex="-1">Invite people</h1>
+            <h1 ref="heading" tabindex="-1">Invite People</h1>
             <p class="lead">Optional. Listeners can play the playlist; editors can also add songs and change its name and cover. Invites go out once the playlist is created.</p>
 
             <PeoplePicker :exclude="excludedPeople" @pick="addPerson" />

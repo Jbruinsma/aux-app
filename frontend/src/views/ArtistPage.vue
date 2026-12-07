@@ -6,13 +6,13 @@
       <p v-if="status === 'loading'" class="meta page-state" role="status">Loading artist…</p>
 
       <section v-else-if="status === 'missing'" class="page-state">
-        <h1>This artist isn't on Aux</h1>
+        <h1>This Artist Isn't on Aux</h1>
         <p class="meta">The link may be wrong. Find artists from your home screen.</p>
         <router-link :to="{ name: 'Dashboard' }" class="btn secondary">Go home</router-link>
       </section>
 
       <section v-else-if="status === 'error'" class="page-state">
-        <h1>We couldn't load this artist</h1>
+        <h1>We Couldn't Load This Artist</h1>
         <p class="meta">Check that the server is running, then try again.</p>
         <button type="button" class="btn secondary" @click="loadArtist">Try again</button>
       </section>
@@ -65,9 +65,28 @@
               <router-link v-if="loggedIn" :to="addMusicRoute" class="btn secondary">Add music</router-link>
             </EmptyState>
             <template v-else>
+              <div class="song-search">
+                <label class="sr-only" for="song-search">Search {{ artist.artistName }}'s songs</label>
+                <input
+                  id="song-search"
+                  v-model="query"
+                  class="search-input"
+                  type="search"
+                  autocomplete="off"
+                  maxlength="200"
+                  :placeholder="`Search ${artist.artistName}'s songs`"
+                  aria-describedby="song-search-status"
+                />
+                <p id="song-search-status" class="meta" aria-live="polite">{{ searchStatus }}</p>
+              </div>
+
+              <template v-if="!searching">
               <div v-if="loggedIn" class="songs-tools">
                 <p class="meta">{{ albums.items.length ? 'Songs are grouped into albums, then singles.' : 'Group your songs into albums so they\'re easier to find.' }}</p>
-                <button type="button" class="btn secondary small" @click="albumDialog.open()">New album</button>
+                <div class="tools-actions">
+                  <button v-if="arranged.albums.length" type="button" class="btn secondary small" @click="toggleAll">{{ allCollapsed ? 'Expand All' : 'Collapse All' }}</button>
+                  <button type="button" class="btn secondary small" @click="albumDialog.open()">New Album</button>
+                </div>
               </div>
 
               <section
@@ -77,6 +96,17 @@
                 :aria-labelledby="`album-${section.album.albumId}`"
               >
                 <header class="album-head">
+                  <button
+                    type="button"
+                    class="fold"
+                    :class="{ closed: isCollapsed(albumKey(section)) }"
+                    :aria-expanded="isCollapsed(albumKey(section)) ? 'false' : 'true'"
+                    :aria-controls="`album-body-${section.album.albumId}`"
+                    :aria-label="`${isCollapsed(albumKey(section)) ? 'Show' : 'Hide'} the songs on ${section.album.albumName}`"
+                    @click="toggle(albumKey(section))"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                  </button>
                   <img class="album-cover" :src="resolveCoverURL(section.album.coverUrl)" alt="" />
                   <div class="album-text">
                     <p class="eyebrow">Album</p>
@@ -88,17 +118,29 @@
                       Play<span class="sr-only"> {{ section.album.albumName }}</span>
                     </button>
                     <router-link v-if="loggedIn" :to="{ name: 'Upload', query: { artist: artist.artistId, album: section.album.albumId } }" class="btn secondary small">
-                      Add a song<span class="sr-only"> to {{ section.album.albumName }}</span>
+                      Add a Song<span class="sr-only"> to {{ section.album.albumName }}</span>
                     </router-link>
                     <button v-if="section.album.canEdit" type="button" class="btn secondary small" @click="albumDialog.open(section.album)">
                       Edit<span class="sr-only"> {{ section.album.albumName }}</span>
                     </button>
                   </div>
                 </header>
+                <div v-show="!isCollapsed(albumKey(section))" :id="`album-body-${section.album.albumId}`">
                 <template v-if="section.pieces.length">
                   <template v-for="group in section.order.groups" :key="group.key">
-                    <h4 v-if="group.label" class="disc-title">{{ group.label }}</h4>
+                    <h4 v-if="group.label" class="disc-title">
+                      <button
+                        type="button"
+                        class="disc-fold"
+                        :aria-expanded="isCollapsed(discKey(section, group)) ? 'false' : 'true'"
+                        @click="toggle(discKey(section, group))"
+                      >
+                        <svg class="chev" :class="{ closed: isCollapsed(discKey(section, group)) }" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                        {{ group.label }}
+                      </button>
+                    </h4>
                     <TrackRows
+                      v-show="!isCollapsed(discKey(section, group))"
                       :pieces="group.pieces"
                       :numbers="group.numbers"
                       :label="albumRowsLabel(section, group)"
@@ -120,11 +162,12 @@
                 >
                   {{ albumPieces[section.album.albumId].loading ? 'Loading…' : 'Show more' }}
                 </button>
+                </div>
               </section>
 
               <section v-if="arranged.singles.length" class="album singles" aria-labelledby="singles-heading">
                 <h3 v-if="arranged.albums.length" id="singles-heading" class="singles-title">Singles</h3>
-                <h3 v-else id="singles-heading" class="sr-only">All songs</h3>
+                <h3 v-else id="singles-heading" class="sr-only">All Songs</h3>
                 <TrackRows
                   :pieces="arranged.singles"
                   :label="`${arranged.albums.length ? 'Singles' : 'Songs'} by ${artist.artistName}, most played first`"
@@ -150,6 +193,27 @@
               <button v-if="songs.nextCursor" type="button" class="btn secondary more" :disabled="songs.loading" @click="loadSongs(songs.nextCursor)">
                 {{ songs.loading ? 'Loading…' : 'Show more' }}
               </button>
+              </template>
+
+              <template v-else>
+                <TrackRows
+                  v-if="matches.length"
+                  :pieces="matches"
+                  :label="`Songs by ${artist.artistName} matching ${trimmedQuery}, most played first`"
+                  ranked
+                  show-uploader
+                  linked
+                  @play="(index) => musicStore.playPieces(matches, index)"
+                />
+                <EmptyState
+                  v-else-if="!songs.loading && !songs.nextCursor"
+                  icon="music"
+                  title="Not on this page yet"
+                  :text="`${artist.artistName} has no song matching “${trimmedQuery}” on Aux.`"
+                >
+                  <router-link v-if="loggedIn" :to="addMusicRoute" class="btn secondary">Add music</router-link>
+                </EmptyState>
+              </template>
             </template>
           </section>
         </div>
@@ -240,10 +304,54 @@ async function loadSongs(cursor = null) {
   }
 }
 
+// Search: finds one of this artist's songs by its title, or by the name of the album it's on. Every page of the
+// artist's songs is read first, since a song past the first 50 would otherwise look missing
+const query = ref('')
+const trimmedQuery = computed(() => query.value.trim())
+const searching = computed(() => trimmedQuery.value.length > 0)
+const matches = computed(() => {
+  const needle = trimmedQuery.value.toLowerCase()
+  if (!needle) return []
+  return songs.items.filter((piece) => piece.name.toLowerCase().includes(needle) || (piece.album?.albumName ?? '').toLowerCase().includes(needle))
+})
+const searchStatus = computed(() => {
+  if (!searching.value) return `Check if a song is on ${artist.value.artistName}'s page.`
+  if (songs.error) return songs.error
+  if (songs.loading || songs.nextCursor) return matches.value.length ? `${matches.value.length} found so far, still searching…` : 'Searching…'
+  if (!matches.value.length) return 'No songs found.'
+  return matches.value.length === 1 ? '1 song found.' : `${matches.value.length} songs found.`
+})
+const MAX_SEARCH_PAGES = 20
+watch(trimmedQuery, async (text) => {
+  const current = artist.value
+  for (let pages = 0; text && songs.nextCursor && !songs.loading && pages < MAX_SEARCH_PAGES; pages++) {
+    await loadSongs(songs.nextCursor)
+    if (artist.value !== current || trimmedQuery.value !== text || songs.error) return
+  }
+})
+watch(artistId, () => { query.value = '' })
+
 const albums = reactive({ items: [] })
 // albumId → { items, nextCursor, loading, error }
 const albumPieces = reactive({})
 const albumDialog = ref(null)
+
+// Albums and their discs fold away, so a long discography is quick to scroll: everything starts open, and the choice
+// lasts until the page is left. Keys: `album:<albumId>` and `disc:<albumId>:<group key>`
+const folded = reactive(new Set())
+const albumKey = (section) => `album:${section.album.albumId}`
+const discKey = (section, group) => `disc:${section.album.albumId}:${group.key}`
+const isCollapsed = (key) => folded.has(key)
+function toggle(key) {
+  if (folded.has(key)) folded.delete(key)
+  else folded.add(key)
+}
+const allCollapsed = computed(() => arranged.value.albums.length > 0 && arranged.value.albums.every((section) => folded.has(albumKey(section))))
+// Collapse All folds every album; Expand All opens every album and disc again
+function toggleAll() {
+  if (allCollapsed.value) folded.clear()
+  else arranged.value.albums.forEach((section) => folded.add(albumKey(section)))
+}
 const editDialog = ref(null)
 // albumId → the album's tracklist from the catalog, or null when it has none
 const tracklists = reactive({})
@@ -387,6 +495,19 @@ p.page-state { display: block; }
 .eyebrow { color: var(--ink-muted); font: 600 12px/16px var(--font-sans); letter-spacing: 0.06em; margin: 0; text-transform: uppercase; }
 h3 { font: 700 20px/28px var(--font-sans); margin: 0; overflow-wrap: anywhere; }
 .album-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.song-search { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
+.search-input { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); color: var(--ink); font: 400 16px/24px var(--font-sans); padding: 8px 12px; width: 100%; }
+.tools-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fold { align-items: center; background: none; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); color: var(--ink); cursor: pointer; display: flex; flex: none; height: 32px; justify-content: center; padding: 0; width: 32px; }
+.fold:hover { border-color: var(--primary); color: var(--link); }
+.fold:focus-visible, .disc-fold:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.fold svg, .chev { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.5; transition: transform var(--dur-fast) var(--ease); }
+.fold svg { height: 18px; width: 18px; }
+.fold.closed svg, .chev.closed { transform: rotate(-90deg); }
+.chev { height: 14px; width: 14px; }
+.disc-fold { align-items: center; background: none; border: 0; color: inherit; cursor: pointer; display: inline-flex; font: inherit; gap: var(--space-1); letter-spacing: inherit; padding: 0; text-transform: inherit; }
+.disc-fold:hover { color: var(--link); }
+@media (prefers-reduced-motion: reduce) { .fold svg, .chev { transition: none; } }
 .singles-title { margin-bottom: var(--space-3); }
 .disc-title { color: var(--ink-muted); font: 600 12px/16px var(--font-sans); letter-spacing: 0.06em; margin: var(--space-4) 0; text-transform: uppercase; }
 .disc-title:first-of-type { margin-top: 0; }

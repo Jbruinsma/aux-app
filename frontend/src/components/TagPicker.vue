@@ -3,7 +3,7 @@
     <label class="label" :for="inputId">Tags <span class="optional">(optional)</span></label>
     <ul v-if="modelValue.length" class="chips" aria-label="Selected tags">
       <li v-for="tag in modelValue" :key="tag" class="chip">
-        <span aria-hidden="true">✓</span> {{ tag }}
+        <span aria-hidden="true">✓</span> {{ tagLabel(tag) }}
         <button type="button" :disabled="disabled" :aria-label="`Remove ${tag}`" @click="remove(tag)">×</button>
       </li>
     </ul>
@@ -16,14 +16,14 @@
     <p v-if="loading && !available.length" class="hint" role="status">Loading suggestions…</p>
     <p v-else-if="suggestionError" class="hint">Suggestions couldn't load. You can still type your own tags.</p>
     <ul v-else-if="available.length && modelValue.length < 5" class="suggestions" aria-label="Suggested tags">
-      <li v-for="tag in available" :key="tag"><button type="button" :disabled="disabled" @click="add(tag)">{{ tag }}</button></li>
+      <li v-for="tag in available" :key="tag"><button type="button" :disabled="disabled" @click="add(tag)">{{ tagLabel(tag) }}</button></li>
     </ul>
   </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { fetchTags, normalizeTag, tagProblem } from '@/utils/tags.js'
+import { fetchTags, normalizeTag, tagLabel, tagProblem } from '@/utils/tags.js'
 
 const props = defineProps({ modelValue: { type: Array, default: () => [] }, error: { type: String, default: '' }, disabled: Boolean })
 const emit = defineEmits(['update:modelValue'])

@@ -7,7 +7,7 @@
     @close="onClose"
   >
     <form v-if="piece" class="card" @submit.prevent="save">
-      <h2 id="edit-piece-title">Edit song</h2>
+      <h2 id="edit-piece-title">Edit Song</h2>
 
       <div class="grid">
         <div class="cover">

@@ -41,7 +41,7 @@
         </div>
 
         <form class="step side" @submit.prevent="save">
-          <h1>Edit playlist</h1>
+          <h1>Edit Playlist</h1>
           <p id="cover-hint" class="lead">
             A new cover must be a JPEG or PNG, at least 256 × 256 pixels and up to 5MB.
           </p>

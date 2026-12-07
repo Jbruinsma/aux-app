@@ -29,13 +29,13 @@
       </section>
 
       <section v-else-if="status === 'missing'" class="page-state">
-        <h2>This song can't be used for Discover</h2>
+        <h2>This Song Can't Be Used for Discover</h2>
         <p class="meta">It may be private or deleted.</p>
         <button type="button" class="btn secondary" @click="goBack">Go back</button>
       </section>
 
       <section v-else-if="status === 'error'" class="page-state">
-        <h2>We couldn't load Discover</h2>
+        <h2>We Couldn't Load Discover</h2>
         <p class="meta">Check that the server is running, then try again.</p>
         <button type="button" class="btn secondary" @click="load">Try again</button>
       </section>
@@ -76,7 +76,14 @@
         <aside class="info" :class="{ open: infoOpen }" :inert="infoOpen ? null : ''" aria-label="Song details">
           <p v-if="focused.rank" class="eyebrow">Match #{{ focused.rank }}</p>
           <h2 class="info-name">{{ focused.piece.name }}</h2>
-          <p v-if="artistName(focused.piece)" class="info-artist">{{ artistName(focused.piece) }}</p>
+          <p v-if="artistName(focused.piece)" class="info-artist">
+            <router-link
+              v-if="focused.piece.artistSummary?.artistId"
+              class="info-artist-link"
+              :to="{ name: 'Artist', params: { artistId: focused.piece.artistSummary.artistId } }"
+            >{{ artistName(focused.piece) }}</router-link>
+            <template v-else>{{ artistName(focused.piece) }}</template>
+          </p>
           <router-link
             v-if="focused.piece.uploader"
             class="uploader"
@@ -87,7 +94,7 @@
             @{{ focused.piece.uploader.username }}
           </router-link>
           <ul v-if="focused.piece.tags?.length" class="tags" aria-label="Tags">
-            <li v-for="tag in focused.piece.tags" :key="tag">{{ tag }}</li>
+            <li v-for="tag in focused.piece.tags" :key="tag">{{ tagLabel(tag) }}</li>
           </ul>
           <div class="info-actions">
             <button type="button" class="btn primary" @click="play">
@@ -110,6 +117,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import { useMusicStore } from '@/stores/music.js'
 import { MIN_RESULTS, buildLayout, fetchDiscover, slotAt } from '@/utils/discover.js'
 import { resolveCoverURL } from '@/utils/display.js'
+import { tagLabel } from '@/utils/tags.js'
 
 const DWELL_MS = 2000 // how long the focus stays on a piece before its details show
 const WHEEL_STEP = 40 // px of scrolling per cell
@@ -463,6 +471,9 @@ p.page-state { display: block; }
 .eyebrow { color: var(--ink-muted); font: 600 12px/16px var(--font-sans); margin: 0; }
 .info-name { overflow-wrap: anywhere; }
 .info-artist { color: var(--ink-muted); font: 500 14px/20px var(--font-sans); margin: 0; }
+.info-artist-link { color: inherit; text-decoration: none; }
+.info-artist-link:hover { color: var(--link); text-decoration: underline; }
+.info-artist-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .uploader { align-items: center; align-self: flex-start; color: var(--ink); display: inline-flex; font: 600 14px/20px var(--font-sans); gap: var(--space-2); text-decoration: none; }
 .uploader:hover { text-decoration: underline; }
 .uploader-pfp { border-radius: var(--radius-pill); height: 24px; object-fit: cover; width: 24px; }

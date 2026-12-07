@@ -60,7 +60,7 @@ it('shows linked tags on song results, and none on playlist tiles', async () => 
   await vi.advanceTimersByTimeAsync(400)
   await flushPromises()
   const tags = wrapper.get('.piece-tags').findAll('a.tag')
-  expect(tags.map(t => t.text())).toEqual(['chill', 'r&b'])
+  expect(tags.map(t => t.text())).toEqual(['Chill', 'R&B'])
   expect(JSON.parse(tags[1].attributes('data-to'))).toEqual({ name: 'ExploreTag', params: { tag: 'r&b' } })
   wrapper.unmount()
 
@@ -81,13 +81,13 @@ it('shows genre tiles that link to their tag page, and this week\'s top songs ra
   })
   await render()
   const tiles = section('tags-heading').findAll('a.tag')
-  expect(tiles.map((t) => t.text())).toEqual(['Chill', 'Lo-fi', 'R&b'])
+  expect(tiles.map((t) => t.text())).toEqual(['Chill', 'Lo-Fi', 'R&B'])
   expect(JSON.parse(tiles[1].attributes('data-to'))).toEqual({ name: 'ExploreTag', params: { tag: 'lo-fi' } })
 
   const ranks = section('top-heading').findAll('.rk').map((r) => r.text())
   expect(ranks).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
   expect(section('top-heading').findAll('button.play')).toHaveLength(10)
-  expect(section('top-heading').find('.ct').text()).toBe('19 plays')
+  expect(section('top-heading').find('.ct').text()).toBe('19')
 })
 
 it('puts a different top artist on each genre tile, with their photo', async () => {
@@ -104,7 +104,7 @@ it('puts a different top artist on each genre tile, with their photo', async () 
   })
   await render()
   const tiles = section('tags-heading').findAll('a.tag')
-  expect(tiles.map((t) => t.text())).toEqual(['Hip-hopKendrick Lamar', 'RapKanye West', 'Blues'])
+  expect(tiles.map((t) => t.text())).toEqual(['Hip-HopKendrick Lamar', 'RapKanye West', 'Blues'])
   expect(tiles[0].get('img.tag-photo').attributes('src')).toBe('https://cdn/k.webp')
   // No photo: the plain tile with the big note
   expect(tiles[1].find('img').exists()).toBe(false)
@@ -131,7 +131,7 @@ it('suggests songs like the last one played, from Discover, and lists matches fr
   events.recents = { recents: [{ musicPiece: piece(7), playlistId: null }] }
   events.matches = { matches: [{ user: { userId: 'u5', username: 'jordan', pfpUrl: null }, compatibility: 87, sharedArtists: [], sharedTags: ['chill', 'r&b'] }] }
   await flushPromises()
-  expect(section('similar-heading').text()).toContain('More like Song 7')
+  expect(section('similar-heading').text()).toContain('More Like Song 7')
   expect(section('similar-heading').text()).toContain('Song 8')
   expect(section('match-heading').text()).toContain('jordan')
   expect(section('match-heading').text()).toContain('Super')

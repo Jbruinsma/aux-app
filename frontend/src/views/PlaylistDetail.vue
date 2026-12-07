@@ -6,13 +6,13 @@
       <p v-if="status === 'loading'" class="meta page-state">Loading playlist…</p>
 
       <section v-else-if="status === 'missing'" class="page-state">
-        <h1>This playlist isn't available</h1>
+        <h1>This Playlist Isn't Available</h1>
         <p class="meta">It may have been deleted, or it's private.</p>
         <router-link :to="{ name: 'Dashboard' }" class="btn secondary">Go home</router-link>
       </section>
 
       <section v-else-if="status === 'error'" class="page-state">
-        <h1>We couldn't load this playlist</h1>
+        <h1>We Couldn't Load This Playlist</h1>
         <p class="meta">Check that the server is running, then try again.</p>
         <button type="button" class="btn secondary" @click="loadPlaylist">Try again</button>
       </section>
@@ -27,7 +27,7 @@
 
         <div class="head-text">
           <p class="eyebrow">Playlist invitation</p>
-          <h1 id="invite-title">{{ invite ? `You're invited to ${invite.playlistName}` : "You're invited to this playlist" }}</h1>
+          <h1 id="invite-title">{{ invite ? `You're Invited to ${invite.playlistName}` : "You're Invited to This Playlist" }}</h1>
           <p class="meta">{{ inviteText }}</p>
           <div class="actions">
             <button type="button" class="btn primary" :disabled="!!responding" @click="respondToInvite(true)">
@@ -204,7 +204,7 @@
                 </span>
                 <span class="track-text">
                   <span class="track-name">{{ track.name }}</span>
-                  <span v-if="typeof track.playCount === 'number'" class="track-artist">{{ track.playCount === 1 ? '1 play' : `${track.playCount} plays` }}</span>
+                  <span v-if="track.playCount > 0" class="track-artist">{{ track.playCount === 1 ? '1 play' : `${track.playCount} plays` }}</span>
                   <span v-if="artistName(track) || !isAvailable(track)" class="track-artist">
                     <span v-if="!isAvailable(track)" class="unavailable-label">UNAVAILABLE</span>
                     <span v-if="artistName(track)" class="artist-name" :class="{ 'artist-inline': track.artistSummary?.artistId }">{{ artistName(track) }}</span>
@@ -295,7 +295,7 @@
       @close="onConfirmDialogClose"
     >
       <div class="confirm-body">
-        <h2 id="delete-title">Delete this playlist?</h2>
+        <h2 id="delete-title">Delete This Playlist?</h2>
         <p id="delete-text" class="confirm-text">
           "{{ playlist?.playlistName }}" will be deleted for everyone. The songs stay in your uploads. You can't undo this.
         </p>
@@ -318,7 +318,7 @@
       @close="onConfirmDialogClose"
     >
       <div class="confirm-body">
-        <h2 id="leave-title">Leave this playlist?</h2>
+        <h2 id="leave-title">Leave This Playlist?</h2>
         <p id="leave-text" class="confirm-text">
           {{ playlist?.isPublic
             ? `You'll stop being ${access === 'EDITOR' ? 'an editor' : 'a listener'} of "${playlist?.playlistName}". It stays public, so you can still play it.`

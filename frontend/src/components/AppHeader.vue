@@ -96,9 +96,13 @@ async function logOut() {
 .logo { margin-right: auto; font: 800 24px/1 var(--font-sans); color: var(--primary); letter-spacing: -0.02em; text-decoration: none; }
 [data-theme='dark'] .logo { color: var(--link); }
 nav { display: flex; gap: var(--space-4); overflow-x: auto; }
-nav a { color: var(--ink-muted); text-decoration: none; font: 600 14px/20px var(--font-sans); white-space: nowrap; padding: var(--space-2) 0; border-bottom: 3px solid transparent; }
-nav a:hover { color: var(--ink); border-bottom-color: var(--primary); }
-nav a.active { color: var(--link); border-bottom-color: var(--primary); }
+nav a { color: var(--ink-muted); font: 600 14px/20px var(--font-sans); padding: var(--space-2) 0; position: relative; text-decoration: none; white-space: nowrap; }
+/* The bar under a link grows from its middle outwards, slowly */
+nav a::after { background: var(--primary); bottom: 0; content: ''; height: 3px; left: 0; position: absolute; right: 0; transform: scaleX(0); transform-origin: center; transition: transform 700ms var(--ease); }
+nav a:hover { color: var(--ink); }
+nav a:hover::after, nav a.active::after { transform: scaleX(1); }
+nav a.active { color: var(--link); }
+nav a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .actions { display: flex; align-items: center; gap: var(--space-2); padding-left: var(--space-4); border-left: 1px solid var(--line); }
 .icon-link { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-pill); color: var(--ink-muted); }
 .icon-link:hover { color: var(--ink); background: var(--surface-alt); }
@@ -107,6 +111,9 @@ nav a.active { color: var(--link); border-bottom-color: var(--primary); }
 .avatar-link img { width: 100%; height: 100%; object-fit: cover; }
 .avatar-link:hover { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line-strong); }
 .avatar-link.active { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary); }
+@media (prefers-reduced-motion: reduce) {
+  nav a::after { transition: none; }
+}
 @media (max-width: 720px) {
   .topin { min-height: 0; gap: var(--space-3); flex-wrap: wrap; }
   nav { order: 3; flex-basis: 100%; gap: var(--space-4); }

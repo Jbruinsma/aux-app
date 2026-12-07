@@ -11,7 +11,7 @@
         <div class="col">
           <h2>Help</h2>
           <ul>
-            <li><a :href="`${REPO_URL}/issues/new`" target="_blank" rel="noopener">Report A Problem</a></li>
+            <li><a :href="`${REPO_URL}/issues/new`" target="_blank" rel="noopener">Report a Problem</a></li>
             <li><a :href="`${REPO_URL}#readme`" target="_blank" rel="noopener">Getting Started</a></li>
           </ul>
         </div>
@@ -35,7 +35,7 @@
           </ul>
         </div>
         <div class="col">
-          <h2>Follow us</h2>
+          <h2>Follow Us</h2>
           <ul>
             <li><a :href="REPO_URL" target="_blank" rel="noopener">GitHub</a></li>
           </ul>

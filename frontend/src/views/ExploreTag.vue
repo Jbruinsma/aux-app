@@ -7,20 +7,20 @@
         Explore
       </router-link>
       <h1>{{ tagLabel(tag) }}</h1>
-      <p class="meta">Public songs tagged {{ tag }}, most played this month first.</p>
+      <p class="meta">Public songs tagged {{ tagLabel(tag) }}, most played this month first.</p>
 
       <section class="block" aria-label="Songs">
         <EmptyState v-if="state.error" tone="error" :title="state.error" />
-        <EmptyState v-else-if="state.loading" tone="loading" :title="`Loading ${tag} songs…`" />
+        <EmptyState v-else-if="state.loading" tone="loading" :title="`Loading ${tagLabel(tag)} songs…`" />
         <EmptyState
           v-else-if="!state.items.length"
-          :title="`No songs tagged ${tag} yet`"
+          :title="`No songs tagged ${tagLabel(tag)} yet`"
           text="Tag your uploads so people can find them here."
         />
         <template v-else>
           <TrackRows
             :pieces="state.items"
-            :label="`Songs tagged ${tag}`"
+            :label="`Songs tagged ${tagLabel(tag)}`"
             ranked
             @play="(index) => musicStore.playPieces(state.items, index)"
           />

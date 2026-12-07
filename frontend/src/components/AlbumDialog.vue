@@ -7,7 +7,7 @@
     @close="onClose"
   >
     <form v-if="artist" class="card" @submit.prevent="save">
-      <h2 id="album-dialog-title">{{ editing ? `Edit ${editing.albumName}` : `New album for ${artist.artistName}` }}</h2>
+      <h2 id="album-dialog-title">{{ editing ? `Edit ${editing.albumName}` : `New Album for ${artist.artistName}` }}</h2>
       <p class="lead">
         {{ draft
           ? `“${draft.songName}” goes on it. Add any of your other songs by ${artist.artistName} too; each shows the album cover unless you keep its own.`

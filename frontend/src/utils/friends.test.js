@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { fetchAPI } from '@/utils/api.js'
-import { clockOffset, fetchFriendsUpTo, friendStatus, playedAgo, positionOf } from './friends.js'
+import { clockOffset, fetchFriendsUpTo, friendStatus, playedAgo, playedAway, positionOf } from './friends.js'
 
 vi.mock('@/utils/api.js', () => ({ fetchAPI: vi.fn() }))
 
@@ -12,12 +12,28 @@ beforeEach(() => fetchAPI.mockReset())
 
 it('says how long ago a song was played', () => {
   expect(playedAgo(ago(20_000), NOW)).toBe('Just now')
-  expect(playedAgo(ago(18 * MIN), NOW)).toBe('18 min ago')
+  expect(playedAgo(ago(18 * MIN), NOW)).toBe('18 minutes ago')
   expect(playedAgo(ago(65 * MIN), NOW)).toBe('1 hour ago')
   expect(playedAgo(ago(190 * MIN), NOW)).toBe('3 hours ago')
   expect(playedAgo(ago(26 * 60 * MIN), NOW)).toBe('Yesterday')
   expect(playedAgo(ago(4 * 24 * 60 * MIN), NOW)).toBe('4 days ago')
-  expect(playedAgo(ago(12 * 24 * 60 * MIN), NOW)).toBe('Nov 17')
+  expect(playedAgo(ago(12 * 24 * 60 * MIN), NOW)).toBe('November 17')
+})
+
+it('gives how long they have been away in whole words, never abbreviated', () => {
+  const day = 24 * 60 * MIN
+  expect([20_000, 18 * MIN, 190 * MIN, 26 * 60 * MIN, 4 * day, 12 * day, 70 * day, 800 * day].map((ms) => playedAway(ago(ms), NOW)))
+    .toEqual(['Just now', '18 minutes', '3 hours', '1 day', '4 days', '1 week', '2 months', '2 years'])
+  expect(playedAway(undefined, NOW)).toBe('')
+})
+
+it('shows nothing for a time that cannot be real, instead of "56 years"', () => {
+  expect(playedAway('1970-01-01T00:00:00Z', NOW)).toBe('')
+  expect(playedAgo('1970-01-01T00:00:00Z', NOW)).toBe('')
+  expect(playedAway(null, NOW)).toBe('')
+  // A clock a few seconds behind the server's
+  expect(playedAway(new Date(NOW + 30_000).toISOString(), NOW)).toBe('Just now')
+  expect(playedAway(new Date(NOW + 3 * 24 * 60 * MIN).toISOString(), NOW)).toBe('')
 })
 
 it('shows Listening Now, Online, or when they last played', () => {

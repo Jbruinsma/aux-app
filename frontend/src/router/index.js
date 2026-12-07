@@ -5,7 +5,6 @@ import Login from '@/views/Login.vue'
 import Register from '@/views/Register.vue'
 import Dashboard from '@/views/Dashboard.vue'
 import PublicProfile from '@/views/PublicProfile.vue'
-import ComingSoon from '@/views/ComingSoon.vue'
 import Settings from '@/views/Settings.vue'
 import CreatePlaylist from '@/views/CreatePlaylist.vue'
 import PlaylistDetail from '@/views/PlaylistDetail.vue'
@@ -20,6 +19,7 @@ import ExplorePage from '@/views/ExplorePage.vue'
 import ExploreTag from '@/views/ExploreTag.vue'
 import ArtistPage from '@/views/ArtistPage.vue'
 import ArtistsPage from '@/views/ArtistsPage.vue'
+import ChartsPage from '@/views/ChartsPage.vue'
 import MusicPiecePage from '@/views/MusicPiecePage.vue'
 import { useUserStore } from '@/stores/user.js'
 
@@ -74,13 +74,12 @@ const routes = [
     component: FriendsPage,
     beforeEnter: () => (useUserStore().loggedIn ? true : { name: 'Login' }),
   },
-  ...['Charts'].map((title) => ({
-    path: `/${title.toLowerCase()}`,
-    name: title,
-    component: ComingSoon,
-    props: { title },
+  {
+    path: '/charts',
+    name: 'Charts',
+    component: ChartsPage,
     beforeEnter: () => (useUserStore().loggedIn ? true : { name: 'Login' }),
-  })),
+  },
   {
     path: '/upload',
     name: 'Upload',

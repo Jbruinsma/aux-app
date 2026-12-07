@@ -73,12 +73,21 @@ it('jumps to where they are when they seek, but not for small drift', async () =
   expect(music.position).toBe(90)
 })
 
-it('asks for the friends list on each check, once every 5 seconds', async () => {
+it('asks for the friends list on each check, once every 3 seconds', async () => {
   fetchAPI.mockResolvedValue({ totalResults: 1, friends: [friend(listen('m1', 10))] })
   await along.start(friend(listen('m1', 5)))
-  vi.advanceTimersByTime(5_000)
+  vi.advanceTimersByTime(3_000)
   expect(fetchAPI).toHaveBeenCalledTimes(1)
   expect(fetchAPI.mock.calls[0][0]).toContain('/api/users/me/friends?limit=50&offset=0')
+})
+
+it('catches up to the friend when the audio is ready, however long it took to load', async () => {
+  await along.start(friend(listen('m1', 10)))
+  // The player asks again as it starts, so loading time is not lost
+  expect(typeof music.seekClock).toBe('function')
+  expect(music.seekClock()).toBeGreaterThanOrEqual(10)
+  vi.setSystemTime(Date.now() + 5_000)
+  expect(music.seekClock()).toBeGreaterThanOrEqual(15)
 })
 
 it('ends when you play something else, and on Stop, keeping the song', async () => {
@@ -92,4 +101,21 @@ it('ends when you play something else, and on Stop, keeping the song', async () 
   along.stop()
   expect(along.friend).toBeNull()
   expect(music.isPlaying).toBe(true)
+})
+
+it('follows someone who is not a friend through their profile, and treats losing permission as a pause', async () => {
+  const stranger = { userId: 'u_s', username: 'sam', pfpUrl: null, nowPlaying: listen('m1', 10) }
+  await along.start(stranger, 0, { fromProfile: true })
+  expect(music.playPieces).toHaveBeenCalledWith([piece('m1')], 0)
+  expect(along.friend.fromProfile).toBe(true)
+
+  fetchAPI.mockResolvedValueOnce({ username: 'sam', nowPlaying: listen('m2', 5), canListenAlong: true })
+  await along.check()
+  expect(fetchAPI.mock.calls.at(-1)[0]).toContain('/api/users/profile/sam')
+  expect(music.playPieces).toHaveBeenLastCalledWith([piece('m2')], 0)
+
+  fetchAPI.mockResolvedValueOnce({ username: 'sam', nowPlaying: listen('m2', 8), canListenAlong: false })
+  await along.check()
+  expect(along.friend.nowPlaying).toBeNull()
+  expect(music.isPlaying).toBe(false)
 })

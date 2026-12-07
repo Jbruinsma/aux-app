@@ -7,7 +7,7 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
         {{ playlist ? playlist.playlistName : 'Back to playlist' }}
       </router-link>
-      <h1>Manage access</h1>
+      <h1>Manage Access</h1>
 
       <p v-if="status === 'loading'" class="meta">Loading…</p>
 
@@ -23,7 +23,7 @@
 
       <div v-else class="layout">
         <section class="panel" aria-labelledby="invite-heading">
-          <h2 id="invite-heading">Invite people</h2>
+          <h2 id="invite-heading">Invite People</h2>
           <p class="meta">
             {{ playlist.isPublic
               ? 'Anyone can already listen to this public playlist. Invite people you want to help edit it.'
@@ -47,7 +47,7 @@
         </section>
 
         <section aria-labelledby="people-heading">
-          <h2 id="people-heading">People with access</h2>
+          <h2 id="people-heading">People With Access</h2>
           <ul class="people">
             <li class="person">
               <Avatar :user="playlist.playlistOwner" />

@@ -18,10 +18,7 @@ export function fetchTagPieces(tag, cursor = null) {
   return fetchAPI(`${API_BASE_URL}/api/tags/${encodeURIComponent(tag)}/music-pieces${query}`, { notifyOnError: false })
 }
 
-// "lo-fi" → "Lo-fi"; tags are stored lowercase
-export function tagLabel(tag) {
-  return tag ? tag.charAt(0).toUpperCase() + tag.slice(1) : ''
-}
+export { tagLabel } from '@/utils/tags.js'
 
 // [{ tag, topArtists: [ArtistSummary] }]: the top tags, each with up to 5 artists, most played in it over the last 30
 // days first

@@ -3,7 +3,7 @@
     <div class="card">
       <StepBanner class="banner" :replay-key="replayKey" />
       <div class="body">
-        <h2 id="create-title">What do you want to make?</h2>
+        <h2 id="create-title">What Do You Want to Make?</h2>
         <p class="lead">Upload a music piece you own, or gather music into a playlist.</p>
 
         <div class="choices">

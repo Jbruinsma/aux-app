@@ -78,7 +78,7 @@
                 <span v-else class="song-art" aria-hidden="true"></span>
                 <div class="song-text">
                   <span class="song-title">{{ piece.name }}</span>
-                  <span v-if="typeof piece.playCount === 'number'" class="song-artist">{{ piece.playCount === 1 ? '1 play' : `${piece.playCount} plays` }}</span>
+                  <span v-if="piece.playCount > 0" class="song-artist">{{ piece.playCount === 1 ? '1 play' : `${piece.playCount} plays` }}</span>
                   <router-link
                     v-if="piece.artistSummary?.artistName && piece.artistSummary.artistId"
                     class="song-artist artist-link"
@@ -105,7 +105,7 @@
         <template v-else>
           <section v-if="tags.loading || tags.error || tags.items.length" class="block" aria-labelledby="tags-heading">
             <div class="section-head">
-              <h2 id="tags-heading">Genres and moods</h2>
+              <h2 id="tags-heading">Genres and Moods</h2>
               <button
                 v-if="tags.items.length > TAGS_COLLAPSED"
                 type="button"
@@ -142,7 +142,7 @@
           <section class="block" aria-labelledby="top-heading">
             <div class="section-head">
               <div>
-                <h2 id="top-heading">Top this week</h2>
+                <h2 id="top-heading">Top This Week</h2>
                 <p class="meta">The most played songs on Aux in the last 7 days.</p>
               </div>
               <button
@@ -177,7 +177,7 @@
           <section v-if="seed && (similar.loading || similar.error || similar.items.length)" class="block" aria-labelledby="similar-heading">
             <div class="section-head">
               <div>
-                <h2 id="similar-heading">More like {{ seed.name }}</h2>
+                <h2 id="similar-heading">More Like {{ seed.name }}</h2>
                 <p class="meta">Picked from the last song you played.</p>
               </div>
               <router-link v-if="similar.items.length" class="see-all" :to="{ name: 'Discover', params: { id: seed.musicPieceId } }">See all</router-link>
@@ -190,7 +190,7 @@
           <section class="block" aria-labelledby="match-heading">
             <div class="section-head">
               <div>
-                <h2 id="match-heading">People who hear it too</h2>
+                <h2 id="match-heading">People Who Hear It Too</h2>
                 <p class="meta">Listeners who share your favorite artists, with your compatibility score.</p>
               </div>
             </div>
@@ -214,7 +214,7 @@
                   </p>
                 </div>
                 <div class="meter" role="img" :aria-label="`${match.compatibility} percent compatible`">
-                  <span v-for="n in 5" :key="n" class="seg" :class="{ filled: n <= compatibilityLevel(match.compatibility).filled }"></span>
+                  <span class="track"><span class="fill" :style="{ width: `${match.compatibility}%` }"></span></span>
                   <span class="pct">{{ match.compatibility }}%</span>
                 </div>
                 <p v-if="match.sharedArtists?.length" class="shared">
@@ -491,9 +491,9 @@ h2 { font: 700 20px/28px var(--font-sans); margin: 0; }
 .match-name:hover { color: var(--link); text-decoration: underline; }
 .level { color: var(--link); font-weight: 700; }
 .meter { align-items: center; display: flex; gap: var(--space-1); }
-.seg { background: var(--surface); border-radius: 2px; flex: 1; height: 8px; }
-.seg.filled { background: var(--primary); }
-.pct { color: var(--ink-muted); font: 600 12px/16px var(--font-sans); margin-left: var(--space-2); }
+.track { background: var(--surface); border-radius: var(--radius-pill); flex: 1; height: 8px; overflow: hidden; }
+.fill { background: var(--primary); border-radius: var(--radius-pill); display: block; height: 100%; }
+.pct { color: var(--ink-muted); font: 600 12px/16px var(--font-sans); margin-left: var(--space-3); }
 .shared { color: var(--ink-muted); font: 500 14px/20px var(--font-sans); margin: 0; }
 .shared b { color: var(--ink); font-weight: 600; }
 

@@ -45,3 +45,20 @@ it('links each title to its song page only when linked', () => {
   expect(JSON.parse(titleLink(mountWith(true)).attributes('data-to'))).toEqual({ name: 'Piece', params: { musicPieceId: 'm1' } })
   expect(titleLink(mountWith(false))).toBeUndefined()
 })
+
+it('puts the play counts in a "Plays" column of bars sized against the top song, and leaves unplayed songs blank', () => {
+  const wrapper = mount(TrackRows, {
+    props: { label: 'Songs', pieces: [
+      { musicPieceId: 'a', name: 'A', playCount: 40 },
+      { musicPieceId: 'b', name: 'B', playCount: 10 },
+      { musicPieceId: 'c', name: 'C', playCount: 0 },
+    ] },
+    global: { stubs: { RouterLink: true } },
+  })
+  expect(wrapper.get('.head-label').text()).toBe('Plays')
+  expect(wrapper.findAll('.bar').map((bar) => [bar.text(), bar.attributes('style')])).toEqual([
+    ['40', 'width: 100%;'],
+    ['10', 'width: 25%;'],
+  ])
+  expect(wrapper.text()).not.toContain('plays')
+})

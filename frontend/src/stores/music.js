@@ -57,6 +57,9 @@ export const useMusicStore = defineStore('music', () => {
   const position = ref(0)
   // Where to seek once the next audio source has loaded (after refreshing an expired URL)
   const seekOnLoad = ref(null)
+  // Listen Along: where the friend is right now, as a function. The audio takes a while to load on a slow connection, so the
+  // player asks again when the audio is ready and when it actually starts, instead of using the position from before
+  const seekClock = ref(null)
   const forceShowPlayerActive = ref(false)
   // Length of the current piece in seconds, once its audio has loaded
   const duration = ref(0)
@@ -128,6 +131,7 @@ export const useMusicStore = defineStore('music', () => {
     currentMusicPiece.value = toCurrent(piece, null)
     position.value = 0
     seekOnLoad.value = null
+    seekClock.value = null
     try {
       const stream = await streamFor(piece)
       if (request !== playRequest) return false
@@ -571,6 +575,7 @@ export const useMusicStore = defineStore('music', () => {
     repeatMode.value = 'OFF'
     position.value = 0
     seekOnLoad.value = null
+    seekClock.value = null
     forceShowPlayerActive.value = false
     duration.value = 0
     queueIndex.value = null
@@ -596,6 +601,7 @@ export const useMusicStore = defineStore('music', () => {
     toggleMute,
     position,
     seekOnLoad,
+    seekClock,
     duration,
     forceShowPlayerActive,
     playPlaylist,
