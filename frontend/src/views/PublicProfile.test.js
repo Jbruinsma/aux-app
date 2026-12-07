@@ -95,7 +95,8 @@ it('groups your uploads by artist, most played first, and plays them in that ord
   await render()
   const groups = wrapper.findAll('.artist-group')
   expect(groups.map((group) => group.get('.group-name').text())).toEqual(['Artist a', 'Artist b'])
-  expect(groups[0].text()).toContain('40 plays')
+  expect(groups[0].text()).toContain('Plays')
+  expect(groups[0].get('.bar .ct').text()).toBe('40')
   const music = useMusicStore()
   const playPieces = vi.spyOn(music, 'playPieces').mockReturnValue(true)
   await groups[1].get('button.play').trigger('click')
@@ -130,7 +131,9 @@ it('loads another user’s uploads and appends the next page', async () => {
   })
   await render()
   const uploads = wrapper.get('section[aria-labelledby="uploads-heading"]')
-  expect(uploads.text()).toContain('0 plays')
+  // A song nobody has played shows no count
+  expect(uploads.text()).not.toContain('0 plays')
+  expect(uploads.find('.bar').exists()).toBe(false)
   await uploads.get('button.more').trigger('click')
   await flushPromises()
   expect(fetchAPI).toHaveBeenCalledWith(expect.stringContaining('/api/users/pal/music-pieces?cursor=next'), { notifyOnError: false })
@@ -156,16 +159,15 @@ it('puts the Follow button back and explains when the user is gone', async () =>
 
 it.each([
   [0, 'Low', 1], [19, 'Low', 1], [20, 'Medium', 2], [39, 'Medium', 2],
-  [40, 'High', 3], [59, 'High', 3], [60, 'Very high', 4], [79, 'Very high', 4],
+  [40, 'High', 3], [59, 'High', 3], [60, 'Very High', 4], [79, 'Very High', 4],
   [80, 'Super', 5], [100, 'Super', 5],
-])('shows score %s with level %s and %s filled segments', async (score, label, filled) => {
+])('shows score %s with level %s and a bar filled to the score', async (score, label) => {
   backend(profile({ compatibility: score, sharedArtists: [], sharedTags: [] }))
   await render()
   expect(wrapper.get('.compatibility-level').text()).toBe(label)
   expect(wrapper.get('.compatibility-meter').attributes('aria-label')).toBe(`${score} percent compatible`)
   expect(wrapper.get('.compatibility-percent').text()).toBe(`${score}%`)
-  expect(wrapper.findAll('.compatibility-segment')).toHaveLength(5)
-  expect(wrapper.findAll('.compatibility-segment.filled')).toHaveLength(filled)
+  expect(wrapper.get('.compatibility-fill').attributes('style')).toContain(`width: ${score}%`)
   expect(wrapper.find('.compatibility-shared').exists()).toBe(false)
 })
 
@@ -210,4 +212,33 @@ it('keeps the profile score until the profile loads again, ignoring live matches
   await wrapper.vm.loadProfile()
   await flushPromises()
   expect(wrapper.get('.compatibility-percent').text()).toBe('20%')
+})
+
+it('offers Listen Along on a profile that is listening, followed or not, and stops it from there', async () => {
+  const nowPlaying = { musicPiece: { musicPieceId: 'm1', name: 'Nights', coverUrl: null, artistSummary: { artistId: 'a1', artistName: 'Frank Ocean' } }, at: new Date().toISOString() }
+  backend(profile({ nowPlaying, canListenAlong: true }))
+  await render()
+  expect(wrapper.get('.now').text()).toContain('Listening to Nights · Frank Ocean')
+  const along = (await import('@/stores/listenAlong.js')).useListenAlongStore()
+  const start = vi.spyOn(along, 'start').mockResolvedValue()
+  await wrapper.get('button[aria-label="Listen Along with pal"]').trigger('click')
+  expect(start).toHaveBeenCalledWith(expect.objectContaining({ username: 'pal', nowPlaying }), 0, { fromProfile: true })
+  along.friend = { username: 'pal', fromProfile: true }
+  await flushPromises()
+  const stop = vi.spyOn(along, 'stop').mockImplementation(() => {})
+  await wrapper.get('button[aria-label="Stop Listening Along with pal"]').trigger('click')
+  expect(stop).toHaveBeenCalled()
+})
+
+it('shows what they are listening to without Listen Along when they do not allow it, and nothing when it is hidden', async () => {
+  const nowPlaying = { musicPiece: { musicPieceId: 'm1', name: 'Nights', coverUrl: null, artistSummary: null }, at: new Date().toISOString() }
+  backend(profile({ nowPlaying, canListenAlong: false }))
+  await render()
+  expect(wrapper.get('.now').text()).toContain('Listening to Nights')
+  expect(wrapper.find('.listening button').exists()).toBe(false)
+  wrapper.unmount()
+
+  backend(profile({ nowPlaying: null }))
+  await render()
+  expect(wrapper.find('.listening').exists()).toBe(false)
 })

@@ -25,7 +25,7 @@
       <div v-if="tab === 'profile'" class="wrap layout">
         <div class="main-col">
           <section aria-labelledby="picture-heading">
-            <h2 id="picture-heading">Your picture</h2>
+            <h2 id="picture-heading">Your Picture</h2>
             <div class="avatar-area">
               <img v-if="shownPicture" class="avatar" :src="shownPicture" alt="" />
               <div v-else class="avatar avatar-empty" aria-hidden="true">{{ initial }}</div>
@@ -58,7 +58,7 @@
           </section>
 
           <section aria-labelledby="banner-heading">
-            <h2 id="banner-heading">Your banner</h2>
+            <h2 id="banner-heading">Your Banner</h2>
             <div
               v-if="newBanner"
               ref="bannerFrame"
@@ -125,7 +125,7 @@
           </section>
 
           <section class="wide" aria-labelledby="creative-heading">
-            <h2 id="creative-heading">Get creative!</h2>
+            <h2 id="creative-heading">Get Creative!</h2>
             <form class="details" @submit.prevent="saveDetails">
               <div class="field">
                 <label class="row-label" for="display-name">Display name</label>
@@ -195,7 +195,7 @@
           </section>
 
           <section aria-labelledby="links-heading">
-            <h2 id="links-heading">Links to other sites</h2>
+            <h2 id="links-heading">Links to Other Sites</h2>
             <label class="check">
               <input v-model="warnBeforeLeaving" type="checkbox" aria-describedby="links-hint" />
               Warn me before opening a link to another site
@@ -206,7 +206,7 @@
           </section>
 
           <section aria-labelledby="follows-heading">
-            <h2 id="follows-heading">Who can see your followers</h2>
+            <h2 id="follows-heading">Who Can See Your Followers</h2>
             <fieldset class="choices" aria-describedby="follows-hint">
               <legend class="visually-hidden">Who can see your followers and the people you follow</legend>
               <label v-for="option in FOLLOWS_VISIBILITY" :key="option.id" class="check">
@@ -226,10 +226,48 @@
             </p>
             <p v-if="visibilityError" class="error" role="alert">{{ visibilityError }}</p>
           </section>
+
+          <section aria-labelledby="listening-heading">
+            <h2 id="listening-heading">Who Can See What You're Listening To</h2>
+            <fieldset class="choices" aria-describedby="listening-hint">
+              <legend class="visually-hidden">Who can see the song you're playing, and what you played last</legend>
+              <label v-for="option in LISTENING_AUDIENCES" :key="option.id" class="check">
+                <input
+                  type="radio"
+                  name="listening-visibility"
+                  :value="option.id"
+                  :checked="listeningPrivacy.listeningVisibility === option.id"
+                  @change="changeListeningPrivacy({ listeningVisibility: option.id })"
+                />
+                {{ option.label }}<span v-if="option.hint" class="choice-hint">{{ option.hint }}</span>
+              </label>
+            </fieldset>
+            <p id="listening-hint" class="hint">The song you're playing now and the last one you played. Saved on this browser for now.</p>
+          </section>
+
+          <section aria-labelledby="along-heading">
+            <h2 id="along-heading">Who Can Listen Along With You</h2>
+            <fieldset class="choices" aria-describedby="along-hint">
+              <legend class="visually-hidden">Who can follow your music live with Listen Along</legend>
+              <label v-for="option in LISTENING_AUDIENCES" :key="option.id" class="check">
+                <input
+                  type="radio"
+                  name="listen-along-audience"
+                  :value="option.id"
+                  :checked="listeningPrivacy.listenAlongAudience === option.id"
+                  @change="changeListeningPrivacy({ listenAlongAudience: option.id })"
+                />
+                {{ option.label }}<span v-if="option.hint" class="choice-hint">{{ option.hint }}</span>
+              </label>
+            </fieldset>
+            <p id="along-hint" class="hint">
+              Listen Along plays your songs on their device as you play them, so people who can't see what you're listening to can't listen along either. Saved on this browser for now.
+            </p>
+          </section>
         </div>
 
         <aside class="side" aria-labelledby="preview-heading">
-          <h2 id="preview-heading" class="side-title">How others see you</h2>
+          <h2 id="preview-heading" class="side-title">How Others See You</h2>
           <ProfileCard
             :username="username"
             :display-name="details.displayName"
@@ -513,7 +551,7 @@
           @close="onDeleteDialogClose"
         >
           <div class="confirm-body">
-            <h2 id="delete-title">Are you sure you want to delete your account?</h2>
+            <h2 id="delete-title">Are You Sure You Want to Delete Your Account?</h2>
             <p id="delete-text" class="confirm-text">
               Your profile, playlists, uploaded songs and listening history will be wiped. You can't undo this.
             </p>
@@ -559,10 +597,12 @@
         </dialog>
       </div>
 
+      <!-- Spotify connection, off for now (there is no "Applications" tab until it comes back). Restore the tab in TABS and
+           APPS below, and remove this comment.
       <div v-else class="wrap layout">
         <section class="main-col" aria-labelledby="apps-heading">
           <div>
-            <h2 id="apps-heading">Connect your music apps</h2>
+            <h2 id="apps-heading">Connect Your Music Apps</h2>
             <p class="intro">Connect Spotify so Aux can learn your taste from what you actually play.</p>
           </div>
           <ul class="apps">
@@ -584,6 +624,7 @@
           <p class="hint">Spotify connectivity coming soon.</p>
         </section>
       </div>
+      -->
     </main>
 
     <AppFooter />
@@ -607,6 +648,7 @@ import { BANNER_ERRORS, PHOTO_ERRORS, bannerProblem, photoProblem } from '@/util
 import { DEFAULT_CROP, MAX_ZOOM, MIN_ZOOM, bannerCropRect, bannerImageStyle, clampCrop, panCrop } from '@/utils/banner.js'
 import { COUNTRIES } from '@/utils/countries.js'
 import { FOLLOWS_VISIBILITY, readFollowsVisibility, saveFollowsVisibility } from '@/utils/follows.js'
+import { LISTENING_AUDIENCES, audienceLabel, readListeningPrivacy, saveListeningPrivacy } from '@/utils/listeningPrivacy.js'
 import { setSkipExternalWarning, skipExternalWarning } from '@/utils/externalLinks.js'
 import {
   EMAIL_MAX,
@@ -632,17 +674,18 @@ const NAME_MAX = 15
 const TABS = [
   { id: 'profile', label: 'Profile' },
   { id: 'account', label: 'Account' },
-  { id: 'applications', label: 'Applications' },
+  // { id: 'applications', label: 'Applications' }, // Spotify, off for now
 ]
 
 // Spotify is the one listening service Aux supports; connecting needs a backend sign-in flow that doesn't exist yet
-const APPS = [
-  {
-    id: 'spotify',
-    name: 'Spotify',
-    description: 'Bring in what you play on Spotify, from desktop, mobile or any other device.',
-  },
-]
+// const APPS = [
+//   {
+//     id: 'spotify',
+//     name: 'Spotify',
+//     description: 'Bring in what you play on Spotify, from desktop, mobile or any other device.',
+//   },
+// ]
+
 
 const route = useRoute()
 const router = useRouter()
@@ -884,6 +927,16 @@ async function changeFollowsVisibility(next) {
   } finally {
     savingVisibility.value = false
   }
+}
+
+// Who can see what you're listening to, and who can Listen Along: saved as soon as it's picked
+const listeningPrivacy = ref(readListeningPrivacy(userStore.userData.userId))
+
+function changeListeningPrivacy(change) {
+  listeningPrivacy.value = saveListeningPrivacy(userStore.userData.userId, change)
+  const [field, audience] = Object.entries(change)[0]
+  const who = audience === 'NO_ONE' ? 'Only you' : audienceLabel(audience)
+  notification.success(field === 'listeningVisibility' ? `${who} can now see what you're listening to.` : `${who} can now Listen Along with you.`)
 }
 
 // The settings endpoint has the saved details, banner and email

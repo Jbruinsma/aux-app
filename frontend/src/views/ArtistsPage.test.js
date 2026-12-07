@@ -36,7 +36,7 @@ it('shows your favorite artists until you search, then the matches, each with Ad
   vi.useFakeTimers()
   await render()
   expect(fetchAPI.mock.calls[0][0]).toContain('/api/artists/favorites/me')
-  expect(wrapper.text()).toContain('Your favorite artists')
+  expect(wrapper.text()).toContain('Your Favorite Artists')
   expect(wrapper.text()).toContain('Frank Ocean')
 
   await wrapper.get('#artists-search').setValue('impala')

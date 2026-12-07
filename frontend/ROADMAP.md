@@ -5,17 +5,11 @@ its items are left. Git history keeps what's done. Exact request and response sh
 (`../backend/docs/index.html`); check them before wiring up an endpoint. If something the frontend needs isn't there,
 add it to `../backend/BACKEND_REQUESTS.md`.
 
-Last updated 2026-11-29.
+Last updated 2026-12-07.
 
 ______________________________________________________
 
 ## P1: Do next
-
-### 9. Finish the empty states
-
-**Files:** `src/views/Dashboard.vue`
-
-- [ ] Go through every Dashboard section with a brand-new account; none may show a blank area.
 
 ### 31. Artists tab
 
@@ -37,9 +31,16 @@ seconds (`src/stores/listenAlong.js`); the backend parts below make it instant a
 
 - [ ] Check it with two real accounts: a friend's song shows as Listening Now and clears when they pause, and Listen
       Along follows them to a new song.
+- [ ] Once the backend sends a `friends` event, drop the Friends page's 5 second polling (`REFRESH_MS` in
+      `src/utils/friends.js`).
 - [ ] Once the backend has them: `PUT`/`DELETE /api/users/me/listen-along` and the `listen-along` event instead of
-      checking, hide the button when `canListenAlong` is false, show the `listeners` event in the player, and add the
-      `allowListenAlong` setting to Settings. (`serverTime` is already used as soon as it's sent.)
+      checking, hide the button when `canListenAlong` is false, and show the `listeners` event in the player.
+      (`serverTime` is already used as soon as it's sent.)
+- [ ] Once the backend has `listeningVisibility` and `listenAlongAudience`: swap `src/utils/listeningPrivacy.js` (now
+      saved on this browser) for `GET /api/users/settings` and `PUT /api/users/me/listening-privacy`.
+- [ ] Once the profile carries `nowPlaying` and `canListenAlong`, check Listen Along from a profile with a stranger's
+      account, and that it stops when they pause or turn it off. Once search results carry `isFollowing`, drop the
+      "everyone starts as Follow" note in `FindPeople.vue`.
 
 ### 38. Albums
 
@@ -78,13 +79,16 @@ order")
       (`fetchAlbumTracklist` and `ALBUM_ORDER_FROM_CATALOG`) and keep `arrangeAlbum`.
 - [ ] Album Edit dialog: drag the songs into order with `PUT /api/albums/{albumId}/track-order`.
 
-### 40. Songs up to 13 minutes
+### 41. Chart time frames
 
-**Files:** `src/utils/music.js`, `src/utils/youtube.js`, `src/utils/music.test.js`
-**API:** the upload and YouTube import limits ("Songs up to 13 minutes")
+The Charts page has the time-frame dropdown (up to a year); only "Last 7 days" works until the backend takes a `period`.
 
-- [ ] Once the backend allows it, set `MAX_SECONDS` to 13 minutes and `MAX_MP3_BYTES` to 32MB, and change the "10
-      minutes" and "25MB" messages.
+**Files:** `src/utils/charts.js`, `src/views/ChartsPage.vue`
+**API:** "Chart time frames, and uploaders' own plays" in `../backend/BACKEND_REQUESTS.md`
+
+- [ ] Once `period` is in the docs, set `CHART_PERIODS_LIVE` to true and check each time frame loads.
+- [ ] Once `GET /api/core/top-artists` is in the docs, use it for Top artists instead of adding up the top songs
+      (`artistChart` in `src/utils/charts.js`), then delete `artistChart`.
 
 ## P2: Later
 
@@ -98,8 +102,8 @@ order")
 Don't start these until the endpoint is in the OpenAPI docs.
 
 - **Task 31:** a paged list of every artist.
-- **Task 34:** `serverTime`, the listen-along endpoints and events, and `allowListenAlong`.
+- **Task 34:** `serverTime`, the listen-along endpoints and events, listening privacy, `nowPlaying` on profiles, and `isFollowing` on user search results.
+- **Task 41:** `period` on `GET /api/core/top`, uploaders' own plays counted, and `GET /api/core/top-artists`.
 - **Task 39:** `discNumber`/`trackNumber` and the track order endpoint.
-- **Task 40:** the 13 minute and 32MB upload limits.
 
 All are in `../backend/BACKEND_REQUESTS.md`.

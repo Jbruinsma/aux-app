@@ -1,5 +1,10 @@
 import { fetchAPI } from '@/utils/api.js'
+import { titleCase } from '@/utils/titleCase.js'
 import { API_BASE_URL } from '@/utils/variables.js'
+
+// Tags are stored lowercase; they're shown with every main word capitalized: "hip-hop" → "Hip-Hop", "late night" →
+// "Late Night", "r&b" → "R&B", "songs of the summer" → "Songs of the Summer" (see titleCase)
+export const tagLabel = (tag) => titleCase(tag)
 
 export const normalizeTag = (value) => value.toLowerCase().trim().replace(/\s+/g, ' ')
 export const tagProblem = (tag) => /^(?=.*[a-z0-9])[a-z0-9 &-]{2,24}$/.test(tag)

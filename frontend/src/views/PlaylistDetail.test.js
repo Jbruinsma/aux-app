@@ -50,7 +50,7 @@ async function render() {
 it('shows tags in the header and offers Add tags only to an owner without tags', async () => {
   fetchAPI.mockResolvedValue(playlist({ access: 'OWNER', tags: ['chill', 'r&b'] }))
   await render()
-  expect(wrapper.get('.playlist-tags').text()).toContain('r&b')
+  expect(wrapper.get('.playlist-tags').text()).toContain('R&B')
   expect(wrapper.find('.add-tags').exists()).toBe(false)
   fetchAPI.mockResolvedValue(playlist({ access: 'OWNER' }))
   await wrapper.vm.loadPlaylist()
@@ -91,11 +91,11 @@ it('shows the invitation from the live invites, instead of not-found, and opens 
     .mockResolvedValueOnce(playlist({ access: 'EDITOR' }))
   request.mockResolvedValue({ status: 'ACCEPTED' })
   await render()
-  expect(wrapper.text()).toContain("You're invited to this playlist")
+  expect(wrapper.text()).toContain("You're Invited to This Playlist")
   useEventsStore().invites = { invites: [{ playlistId: 'p1', playlistName: 'Mix', permission: 'EDITOR', invitedBy: { username: 'owner' } }] }
   await flushPromises()
   expect(fetchAPI.mock.calls.some(([url]) => url.includes('/api/playlists/invites'))).toBe(false)
-  expect(wrapper.text()).toContain("You're invited to Mix")
+  expect(wrapper.text()).toContain("You're Invited to Mix")
   expect(wrapper.text()).toContain('@owner invited you to listen to and edit this private playlist.')
   await wrapper.findAll('button').find((b) => b.text() === 'Accept invitation').trigger('click')
   await flushPromises()
@@ -188,7 +188,7 @@ it.each(['LISTENER', 'EDITOR', null])('shows not-found to a former member or sav
   await render()
   fetchAPI.mockRejectedValueOnce({ status: 404, code: 'PLAYLIST_NOT_FOUND' })
   await wrapper.vm.loadPlaylist()
-  expect(wrapper.text()).toContain("This playlist isn't available")
+  expect(wrapper.text()).toContain("This Playlist Isn't Available")
   expect(wrapper.find('.tracks').exists()).toBe(false)
 })
 

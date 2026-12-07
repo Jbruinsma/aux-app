@@ -3,7 +3,8 @@
     ref="rootRef"
     class="queue-view"
     :class="{ open, glow: Boolean(glowColor), browsing: view !== current && !lyricsOpen, paused: !isPlaying, 'lyrics-mode': lyricsOpen }"
-    :style="{ '--glow': glowColor || 'transparent', '--view': view }"
+    :style="{ '--glow': glowColor || 'transparent', '--view': view, colorScheme: lyricsOpen ? shownTheme : undefined }"
+    :data-theme="lyricsOpen ? shownTheme : undefined"
     role="dialog"
     aria-modal="true"
     :aria-label="lyricsOpen ? 'Lyrics' : 'Queue'"
@@ -106,7 +107,19 @@
         <span class="time">{{ durationLabel }}</span>
       </div>
       <div class="controls">
-        <span></span>
+        <div class="left">
+          <button
+            v-if="lyricsOpen"
+            type="button"
+            class="icon-btn toggle"
+            :aria-label="shownTheme === 'dark' ? 'Use light lyrics' : 'Use dark lyrics'"
+            :title="shownTheme === 'dark' ? 'Light lyrics' : 'Dark lyrics'"
+            @click="setLyricsTheme(shownTheme === 'dark' ? 'light' : 'dark')"
+          >
+            <svg v-if="shownTheme === 'dark'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+            <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+          </button>
+        </div>
         <div class="transport">
           <button type="button" class="icon-btn big" :disabled="!canSkip" aria-label="Previous" @click="emit('prev')">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM19 5.5v13a.5.5 0 0 1-.77.42L9 12.42a.5.5 0 0 1 0-.84l9.23-6.5a.5.5 0 0 1 .77.42z" /></svg>
@@ -160,6 +173,7 @@ import { useCoverColor } from '@/utils/coverColor.js'
 import LyricsPanel from '@/components/LyricsPanel.vue'
 import MarqueeText from '@/components/MarqueeText.vue'
 import { calm, glide, rise } from '@/utils/glide.js'
+import { lyricsTheme, setLyricsTheme, siteTheme } from '@/utils/lyricsTheme.js'
 
 const props = defineProps({
   open: Boolean,
@@ -192,6 +206,11 @@ const emit = defineEmits(['close', 'play-at', 'toggle-play', 'prev', 'next', 'sh
 const route = useRoute()
 const rootRef = ref(null)
 const closeRef = ref(null)
+
+// Light or dark for the lyrics view only (the queue keeps the site's theme)
+const siteNow = ref(siteTheme())
+watch(() => props.open, (open) => { if (open) siteNow.value = siteTheme() })
+const shownTheme = computed(() => lyricsTheme.value ?? siteNow.value)
 
 // Covers are only rendered this many places either side of the one in view
 const WINDOW = 7
@@ -323,6 +342,7 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.4; }
 .label { color: var(--ink-muted); font: 600 14px/20px var(--font-sans); margin: 0; text-align: center; }
 .label a { color: var(--link); text-decoration: none; }
 .label a:hover { text-decoration: underline; }
+.left { align-items: center; display: flex; justify-self: start; }
 .right { align-items: center; display: flex; gap: var(--space-6); justify-self: end; }
 .modes { align-items: center; display: flex; gap: var(--space-2); }
 

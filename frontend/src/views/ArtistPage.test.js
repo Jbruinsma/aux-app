@@ -96,7 +96,7 @@ it("offers image editing to the artist's creator only", async () => {
 it('says when the artist does not exist', async () => {
   fetchAPI.mockRejectedValue({ status: 404, code: 'ARTIST_NOT_FOUND' })
   await render()
-  expect(wrapper.text()).toContain("This artist isn't on Aux")
+  expect(wrapper.text()).toContain("This Artist Isn't on Aux")
 })
 
 it("lists the artist's songs most played first, with play counts, pages through them and plays them", async () => {
@@ -107,7 +107,8 @@ it("lists the artist's songs most played first, with play counts, pages through 
   })
   await render()
   expect(fetchAPI.mock.calls.map(([url]) => url)).toContainEqual(expect.stringMatching(/\/api\/artists\/a1\/music-pieces$/))
-  expect(wrapper.text()).toContain('40 plays')
+  expect(wrapper.text()).toContain('Plays')
+  expect(wrapper.findAll('.bar .ct').map((count) => count.text())).toEqual(['40', '7'])
   await wrapper.findAll('button').find((b) => b.text() === 'Show more').trigger('click')
   await flushPromises()
   expect(fetchAPI.mock.calls.at(-1)[0]).toContain('/api/artists/a1/music-pieces?cursor=c1')
@@ -166,8 +167,78 @@ it("puts an album's songs in its tracklist order with track numbers and disc div
   expect(playPieces.mock.calls[0][1]).toBe(2)
 })
 
+it('folds an album and its discs away, and Collapse All / Expand All do every album', async () => {
+  const songs = [onAlbum(song(1), blonde), onAlbum(song(2), blonde), onAlbum(song(3), blonde)]
+  fetchAlbumTracklist.mockResolvedValueOnce([{ disc: 1, track: 1, title: 'Song 3' }, { disc: 1, track: 4, title: 'Song 1' }, { disc: 2, track: 1, title: 'Song 9' }])
+  signIn()
+  backend(details(), { first: { musicPieces: [...songs, song(4)], nextCursor: null } }, { albums: [blonde], albumSongs: { al1: songs } })
+  await render()
+  const album = wrapper.get('section.album')
+  const shown = (el) => el.element.style.display !== 'none'
+  const discs = () => album.findAll('.track-rows')
+  expect(discs().map(shown)).toEqual([true, true])
+
+  // A disc folds by itself
+  const disc1 = album.findAll('.disc-fold')[0]
+  expect(disc1.attributes('aria-expanded')).toBe('true')
+  await disc1.trigger('click')
+  expect(disc1.attributes('aria-expanded')).toBe('false')
+  expect(discs().map(shown)).toEqual([false, true])
+
+  // So does the whole album, and it opens with the discs as they were
+  const fold = album.get('.fold')
+  await fold.trigger('click')
+  expect(fold.attributes('aria-expanded')).toBe('false')
+  expect(fold.attributes('aria-label')).toBe('Show the songs on Blonde')
+  expect(shown(album.get('#album-body-al1'))).toBe(false)
+  await fold.trigger('click')
+  expect(shown(album.get('#album-body-al1'))).toBe(true)
+  expect(discs().map(shown)).toEqual([false, true])
+
+  const all = wrapper.findAll('button').find((button) => button.text() === 'Collapse All')
+  await all.trigger('click')
+  expect(shown(album.get('#album-body-al1'))).toBe(false)
+  expect(all.text()).toBe('Expand All')
+  await all.trigger('click')
+  expect(shown(album.get('#album-body-al1'))).toBe(true)
+  expect(discs().map(shown)).toEqual([true, true])
+})
+
+it("searches the artist's songs by title or album, reading every page first", async () => {
+  const first = Array.from({ length: 3 }, (_, i) => song(i + 1))
+  const later = [{ ...song(9), name: 'Nights' }, onAlbum({ ...song(10), name: 'Ivy' }, blonde)]
+  backend(details(), { first: { musicPieces: first, nextCursor: 'p2' }, p2: { musicPieces: later, nextCursor: null } }, { albums: [blonde], albumSongs: { al1: [later[1]] } })
+  await render()
+  const input = wrapper.get('#song-search')
+  expect(wrapper.get('#song-search-status').text()).toContain("Check if a song is on Frank Ocean's page")
+
+  // "Nights" is on the second page, which was never opened
+  await input.setValue('night')
+  await flushPromises()
+  expect(fetchAPI.mock.calls.map(([url]) => url)).toContainEqual(expect.stringContaining('cursor=p2'))
+  expect(wrapper.findAll('.track-rows .ti').map((title) => title.text())).toEqual(['Nights'])
+  expect(wrapper.get('#song-search-status').text()).toBe('1 song found.')
+  expect(wrapper.find('section.album').exists()).toBe(false)
+
+  // The album's name finds its songs too
+  await input.setValue('blonde')
+  expect(wrapper.findAll('.track-rows .ti').map((title) => title.text())).toEqual(['Ivy'])
+
+  const playPieces = vi.spyOn(useMusicStore(), 'playPieces').mockReturnValue(true)
+  await wrapper.get('.track-rows button.play').trigger('click')
+  expect(playPieces.mock.calls[0][0].map((piece) => piece.name)).toEqual(['Ivy'])
+
+  await input.setValue('zzz')
+  expect(wrapper.get('#song-search-status').text()).toBe('No songs found.')
+  expect(wrapper.text()).toContain('Not on this page yet')
+  expect(wrapper.text()).toContain('has no song matching “zzz” on Aux.')
+
+  await input.setValue('')
+  expect(wrapper.find('section.album').exists()).toBe(true)
+})
+
 async function openNewAlbum() {
-  await wrapper.findAll('button').find((button) => button.text() === 'New album').trigger('click')
+  await wrapper.findAll('button').find((button) => button.text() === 'New Album').trigger('click')
   await flushPromises()
   const dialog = wrapper.get('.album-dialog')
   await dialog.get('#album-name').setValue('Channel Orange')

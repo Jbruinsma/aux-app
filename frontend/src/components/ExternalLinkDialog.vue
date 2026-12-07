@@ -1,7 +1,7 @@
 <template>
   <dialog ref="dialogEl" class="leave" aria-labelledby="leave-title" aria-describedby="leave-text" @close="onClose">
     <form method="dialog" class="body" @submit.prevent="continueToSite">
-      <h2 id="leave-title">You're leaving Aux</h2>
+      <h2 id="leave-title">You're Leaving Aux</h2>
       <p id="leave-text" class="text">
         You're about to open <strong class="host">{{ host }}</strong>, a site Aux has no control over.
       </p>

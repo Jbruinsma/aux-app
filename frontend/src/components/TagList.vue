@@ -1,12 +1,14 @@
 <template>
   <ul v-if="tags.length" class="tag-list" :aria-label="label">
     <li v-for="tag in tags" :key="tag">
-      <router-link class="tag" :to="{ name: 'ExploreTag', params: { tag } }">{{ tag }}</router-link>
+      <router-link class="tag" :to="{ name: 'ExploreTag', params: { tag } }">{{ tagLabel(tag) }}</router-link>
     </li>
   </ul>
 </template>
 
 <script setup>
+import { tagLabel } from '@/utils/tags.js'
+
 // A piece's or playlist's tags, shown as gray chips that open the tag's Explore page. Gray, not purple-soft: the style
 // guide keeps purple-soft for selected chips (as in TagPicker)
 defineProps({

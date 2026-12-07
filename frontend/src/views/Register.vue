@@ -1,7 +1,7 @@
 <template>
   <HeroLayout>
     <form class="auth-card" @submit.prevent="register">
-      <h1>Create your account</h1>
+      <h1>Create Your Account</h1>
 
       <label class="label" for="register-email">Email</label>
       <input id="register-email" v-model="email" class="input" type="email" autocomplete="email" required autofocus />

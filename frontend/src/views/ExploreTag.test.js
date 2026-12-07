@@ -32,7 +32,7 @@ it('names the tag, plays its songs, and loads the next page with the cursor', as
     .mockResolvedValueOnce({ musicPieces: [piece(3)], nextCursor: null })
   await render()
   expect(fetchAPI.mock.calls[0][0]).toMatch(/\/api\/tags\/lo-fi\/music-pieces$/)
-  expect(wrapper.get('h1').text()).toBe('Lo-fi')
+  expect(wrapper.get('h1').text()).toBe('Lo-Fi')
 
   const playPieces = vi.spyOn(useMusicStore(), 'playPieces').mockResolvedValue(true)
   await wrapper.findAll('button.play')[1].trigger('click')
@@ -48,5 +48,5 @@ it('names the tag, plays its songs, and loads the next page with the cursor', as
 it('says so when nothing has the tag yet', async () => {
   fetchAPI.mockResolvedValueOnce({ musicPieces: [], nextCursor: null })
   await render()
-  expect(wrapper.text()).toContain('No songs tagged lo-fi yet')
+  expect(wrapper.text()).toContain('No songs tagged Lo-Fi yet')
 })

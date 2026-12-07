@@ -21,8 +21,10 @@ code{font:600 13px/20px var(--font-sans);background:var(--surface-alt);padding:1
 .logo{font:800 24px/1 var(--font-sans);color:var(--primary);letter-spacing:-.02em;text-decoration:none}
 [data-theme="dark"] .logo{color:var(--link)}
 nav{display:flex;gap:var(--space-4);overflow-x:auto;flex:1}
-nav a{color:var(--ink-muted);text-decoration:none;font:600 14px/20px var(--font-sans);white-space:nowrap;padding:var(--space-2) 0;border-bottom:3px solid transparent}
-nav a:hover{color:var(--ink);border-bottom-color:var(--primary)}
+nav a{color:var(--ink-muted);text-decoration:none;font:600 14px/20px var(--font-sans);white-space:nowrap;padding:var(--space-2) 0;position:relative}
+nav a::after{background:var(--primary);bottom:0;content:'';height:3px;left:0;position:absolute;right:0;transform:scaleX(0);transform-origin:center;transition:transform 700ms var(--ease)}
+nav a:hover{color:var(--ink)}
+nav a:hover::after{transform:scaleX(1)}
 .tg{display:flex;align-items:center;gap:var(--space-2);background:none;border:0;color:var(--ink);font:500 14px/20px var(--font-sans);cursor:pointer;padding:var(--space-1);border-radius:var(--radius-sm);white-space:nowrap}
 .trk{width:40px;height:22px;border-radius:var(--radius-pill);background:var(--surface-alt);border:1px solid var(--line-strong);position:relative;transition:background .15s}
 .knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:var(--radius-pill);background:var(--white);box-shadow:0 0 0 1px var(--line-strong);transition:transform .15s}
@@ -91,7 +93,7 @@ td:first-child{white-space:nowrap}
 .av{width:44px;height:44px;border-radius:var(--radius-pill);background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font:700 17px/1 var(--font-sans);flex:none}
 .cs{font:400 15px/22px var(--font-sans);margin:0} .cs b{font-weight:600} .lv{color:var(--link);font-weight:700}
 .meter{display:flex;gap:var(--space-1);align-items:center}
-.seg{flex:1;height:8px;border-radius:2px;background:var(--surface)} .seg.f{background:var(--purple)}
+.seg{flex:1;height:8px;border-radius:var(--radius-pill);background:var(--surface);overflow:hidden} .seg.f{background:var(--surface)} .seg i{display:block;height:100%;border-radius:var(--radius-pill);background:var(--purple)}
 .pct{font:600 12px/16px var(--font-sans);color:var(--ink-muted);margin-left:var(--space-2)}
 .sh{font:500 14px/20px var(--font-sans);color:var(--ink-muted);margin:0} .sh a{color:var(--ink);font-weight:600;text-decoration:none}
 .lvls{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-3)}
@@ -153,7 +155,7 @@ footer{max-width:1120px;margin:0 auto;padding:var(--space-6);color:var(--ink-mut
 
 <section id="type">
 <h2>Typography</h2>
-<p class="lead">One family: Montserrat from Google Fonts, falling back to Segoe UI and Helvetica. Nothing smaller than 12px. Headings use sentence case ("Your playlists", not "Your Playlists"). Avoid all caps except very short badge text.</p>
+<p class="lead">One family: Montserrat from Google Fonts, falling back to Segoe UI and Helvetica. Nothing smaller than 12px. Headings, tags, dropdown options and tab labels use Title Case: every main word capitalized, with "a", "an", "and", "the", "of", "in", "on", "to" and similar small words left lowercase ("Top in a Genre", "Hip-Hop", "Late Night", "Last 7 Days"). Song titles are shown exactly as typed. Sentences and button text stay in sentence case. Avoid all caps except very short badge text.</p>
 <div class="ty"><div class="tym"><code>display</code><span>40px / 44px · 800</span></div><p style="font-size:40px;line-height:44px;font-weight:800;letter-spacing:-0.01em;">Find people who hear it too</p><p class="tyu">One per page at most: landing hero, empty-state headline.</p></div><div class="ty"><div class="tym"><code>heading-1</code><span>28px / 34px · 700</span></div><p style="font-size:28px;line-height:34px;font-weight:700;">Your playlists</p><p class="tyu">Page titles.</p></div><div class="ty"><div class="tym"><code>heading-2</code><span>20px / 28px · 700</span></div><p style="font-size:20px;line-height:28px;font-weight:700;">Top artists</p><p class="tyu">Section titles inside a page.</p></div><div class="ty"><div class="tym"><code>body</code><span>16px / 24px · 400</span></div><p style="font-size:16px;line-height:24px;font-weight:400;">Upload your MP3s and build playlists you actually own.</p><p class="tyu">Paragraphs, form fields, bios.</p></div><div class="ty"><div class="tym"><code>body-strong</code><span>16px / 24px · 600</span></div><p style="font-size:16px;line-height:24px;font-weight:600;">Midnight Drive</p><p class="tyu">Song titles, usernames, button labels.</p></div><div class="ty"><div class="tym"><code>small</code><span>14px / 20px · 500</span></div><p style="font-size:14px;line-height:20px;font-weight:500;">Frank Ocean · 3:42</p><p class="tyu">Artist names, play counts, metadata. Use ink-muted.</p></div><div class="ty"><div class="tym"><code>caption</code><span>12px / 16px · 600</span></div><p style="font-size:12px;line-height:16px;font-weight:600;">87% match</p><p class="tyu">Badges, chip labels, timestamps. Never smaller than 12px.</p></div>
 </section>
 
@@ -190,11 +192,11 @@ footer{max-width:1120px;margin:0 auto;padding:var(--space-6);color:var(--ink-mut
 <h3>Compatibility score</h3>
 <div class="demo"><div class="card">
 <div class="ctop"><div class="av" aria-hidden="true">J</div><p class="cs">Your musical compatibility with <b>jordan.k</b> is <span class="lv">Super</span></p></div>
-<div class="meter" role="img" aria-label="87 percent compatible"><span class="seg f"></span><span class="seg f"></span><span class="seg f"></span><span class="seg f"></span><span class="seg f"></span><span class="pct">87%</span></div>
+<div class="meter" role="img" aria-label="87 percent compatible"><span class="seg"><i style="width:87%"></i></span><span class="pct">87%</span></div>
 <p class="sh">You both listen to <a href="#components">Frank Ocean</a>, <a href="#components">SZA</a> and <a href="#components">Mitski</a>.</p>
 </div></div>
-<p class="rules">Modeled on Last.fm's musical compatibility meter. Five segments, filled ones <code>purple</code>. The level word is <code>link</code>-colored. Never color-code the score red, yellow or green; the word and meter carry the meaning. Levels:</p>
-<div class="lvls"><span>0–19% Low</span><span>20–39% Medium</span><span>40–59% High</span><span>60–79% Very high</span><span>80–100% Super</span></div>
+<p class="rules">Modeled on Last.fm's musical compatibility meter. One continuous 8px bar, filled <code>purple</code> to the score. The level word is <code>link</code>-colored. Never color-code the score red, yellow or green; the word and meter carry the meaning. Levels:</p>
+<div class="lvls"><span>0–19% Low</span><span>20–39% Medium</span><span>40–59% High</span><span>60–79% Very High</span><span>80–100% Super</span></div>
 
 <h3>Theme toggle</h3>
 <p class="rules" style="margin-top:0">The switch in this page's header. A real <code>&lt;button role="switch"&gt;</code> with <code>aria-checked</code>, a 40 × 22px <code>radius-pill</code> track: <code>surface-alt</code> when off, <code>primary</code> when on, white knob, labeled "Dark mode". Ships only if the team keeps dark mode.</p>
@@ -205,13 +207,14 @@ footer{max-width:1120px;margin:0 auto;padding:var(--space-6);color:var(--ink-mut
 <p class="lead">Short, plain, friendly.</p>
 <div class="dodont">
 <div class="dd"><h4>Do</h4><ul><li>Buttons say exactly what happens: "Upload song", "Create playlist", "Follow".</li><li>Empty states say what to do next: "No songs yet. Upload an MP3 to start your library."</li><li>Errors say what went wrong and how to fix it: "That file isn't an MP3. Try another file."</li></ul></div>
-<div class="dd x"><h4>Don't</h4><ul><li>Vague labels like "Submit" or "OK".</li><li>Apologetic or cute error messages.</li><li>Title Case headings or all caps.</li></ul></div>
+<div class="dd x"><h4>Don't</h4><ul><li>Vague labels like "Submit" or "OK".</li><li>Apologetic or cute error messages.</li><li>All caps, or headings with only the first word capitalized.</li></ul></div>
 </div>
 </section>
 
 <section id="a11y">
 <h2>Accessibility &amp; icons</h2>
 <p>Every clickable element shows a 2px <code>focus-ring</code> outline when reached by keyboard. Don't rely on color alone for state: a selected chip also gets a check icon, an error also gets text. Icon-only buttons need an accessible label. Text meets 4.5:1 contrast; control borders use <code>line-strong</code> to meet 3:1.</p>
+<p><strong>Top bar links.</strong> The purple bar under a link grows from its middle outwards over 700ms on hover, and stays on the current page's link. Turned off under <code>prefers-reduced-motion</code>.</p>
 <p>No logo exists yet, so the wordmark is "Aux" in Montserrat 800 in <code>purple</code>, top left of the header. Use one outline icon set throughout (Lucide is a good free choice) at 20px, stroke 2, in <code>ink</code> or <code>ink-muted</code>.</p>
 </section>
 </main>

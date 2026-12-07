@@ -49,5 +49,5 @@ it('shows the grid once there are enough songs', async () => {
 it("explains a song that can't be used", async () => {
   fetchAPI.mockRejectedValue({ status: 404, code: 'MUSIC_PIECE_NOT_FOUND' })
   await render()
-  expect(wrapper.text()).toContain("This song can't be used for Discover")
+  expect(wrapper.text()).toContain("This Song Can't Be Used for Discover")
 })

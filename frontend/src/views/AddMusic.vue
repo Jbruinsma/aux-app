@@ -7,7 +7,7 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
         {{ playlist ? playlist.playlistName : 'Back to playlist' }}
       </router-link>
-      <h1>Add music</h1>
+      <h1>Add Music</h1>
 
       <p v-if="status === 'loading'" class="meta">Loading…</p>
 

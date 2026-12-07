@@ -8,7 +8,7 @@ it('links each tag to its Explore page, labelled for screen readers', () => {
   const wrapper = mount(TagList, { props: { tags: ['chill', 'r&b'], label: 'Song tags' }, global: { stubs: { RouterLink } } })
   expect(wrapper.get('ul').attributes('aria-label')).toBe('Song tags')
   const links = wrapper.findAll('a.tag')
-  expect(links.map(l => l.text())).toEqual(['chill', 'r&b'])
+  expect(links.map(l => l.text())).toEqual(['Chill', 'R&B'])
   expect(JSON.parse(links[1].attributes('data-to'))).toEqual({ name: 'ExploreTag', params: { tag: 'r&b' } })
 })
 

@@ -8,7 +8,7 @@ const userUrl = (username) => `${API_BASE_URL}/api/users/${encodeURIComponent(us
 export const FOLLOWS_VISIBILITY = [
   { id: 'EVERYONE', label: 'Everyone' },
   { id: 'FRIENDS', label: 'Friends', hint: 'Only people you follow who follow you back.' },
-  { id: 'NO_ONE', label: 'No one', hint: 'Only you.' },
+  { id: 'NO_ONE', label: 'No One', hint: 'Only you.' },
 ]
 
 // 204 either way: following twice or unfollowing someone you don't follow does nothing

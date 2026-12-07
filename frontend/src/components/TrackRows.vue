@@ -1,5 +1,7 @@
 <template>
-  <ol class="rows" :class="{ ranked, counted: hasCounts, 'with-action': Boolean($slots.action) }" :aria-label="label">
+  <div class="track-rows" :class="{ ranked, counted: showBars, numeric: showNumbers, 'with-action': Boolean($slots.action) }">
+  <div v-if="showBars" class="head" aria-hidden="true"><span class="head-label">Plays</span></div>
+  <ol class="rows" :aria-label="label">
     <li v-for="(piece, index) in pieces" :key="piece.musicPieceId ?? `${index}-${piece.name}`" class="tr" :class="{ on: isCurrent(piece) }">
       <span v-if="ranked" class="rk">{{ numbers ? (numbers[index] ?? '') : start + index }}</span>
       <button
@@ -43,13 +45,14 @@
           </router-link>
         </span>
       </span>
-      <span v-if="hasCounts" class="cnt">
-        <span class="ctrk"><span class="fill" :style="{ width: `${countShare(piece)}%` }"></span></span>
-        <span class="ct">{{ piece.playCount === 1 ? '1 play' : `${piece.playCount} plays` }}</span>
+      <span v-if="showBars" class="cnt">
+        <span v-if="piece.playCount > 0" class="bar" :style="{ width: `${countShare(piece)}%` }"><span class="ct">{{ piece.playCount.toLocaleString('en-US') }}</span></span>
       </span>
+      <span v-else-if="showNumbers" class="num">{{ (piece.playCount ?? 0).toLocaleString('en-US') }}</span>
       <span v-if="$slots.action" class="act"><slot name="action" :piece="piece" :index="index" /></span>
     </li>
   </ol>
+  </div>
 </template>
 
 <script setup>
@@ -57,8 +60,9 @@ import { computed } from 'vue'
 import { useMusicStore } from '@/stores/music.js'
 import { resolveCoverURL } from '@/utils/display.js'
 
-// The style guide's track row: optional rank, play button, 40px art, title and artist, and a play count bar when the
-// pieces carry `playCount`. A piece without a `musicPieceId` gets no play button. The playing piece's button shows
+// The style guide's track row: optional rank, play button, 40px art, title and artist, and, when the pieces carry
+// `playCount`, a "Plays" column at the end: each count sits in a soft bar as long as its share of the top song's, behind a
+// divider, as on Last.fm. A song nobody has played gets no count (never "0 plays"). A piece without a `musicPieceId` gets no play button. The playing piece's button shows
 // pause and pauses it; pressed again it resumes where it was instead of starting over, so `play` is only emitted for
 // the other pieces. With `linked`, the title links to the piece's page and the whole row opens it. The `action` slot ({ piece, index }) adds a small button at the end of each row
 const props = defineProps({
@@ -73,12 +77,17 @@ const props = defineProps({
   showUploader: Boolean,
   // Clicking a row opens the piece's page
   linked: Boolean,
+  // What to show of `playCount` when the pieces carry it: a column of bars with the number inside, just the number in a column of its own
+  // (the caller labels the column), or nothing
+  counts: { type: String, default: 'bar' },
 })
 const emit = defineEmits(['play'])
 
 const musicStore = useMusicStore()
 
 const hasCounts = computed(() => props.pieces.some((piece) => typeof piece.playCount === 'number'))
+const showBars = computed(() => hasCounts.value && props.counts === 'bar')
+const showNumbers = computed(() => hasCounts.value && props.counts === 'number')
 const maxCount = computed(() => Math.max(1, ...props.pieces.map((piece) => piece.playCount ?? 0)))
 
 function canPlay(piece) {
@@ -107,18 +116,25 @@ function countShare(piece) {
 </script>
 
 <style scoped>
-.rows { --cols: 32px 40px minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
-.rows.ranked { --cols: 20px 32px 40px minmax(0, 1fr); }
-.rows.counted { --cols: 32px 40px minmax(0, 1fr) minmax(90px, 200px); }
-.rows.ranked.counted { --cols: 20px 32px 40px minmax(0, 1fr) minmax(90px, 200px); }
+.track-rows { --cols: 32px 40px minmax(0, 1fr); }
+.track-rows.ranked { --cols: 20px 32px 40px minmax(0, 1fr); }
+.track-rows.counted { --cols: 32px 40px minmax(0, 1fr) minmax(112px, 220px); }
+.track-rows.ranked.counted { --cols: 20px 32px 40px minmax(0, 1fr) minmax(112px, 220px); }
+.track-rows.numeric { --cols: 32px 40px minmax(0, 1fr) 80px; }
+.track-rows.ranked.numeric { --cols: 20px 32px 40px minmax(0, 1fr) 80px; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.head { display: grid; gap: var(--space-3); grid-template-columns: var(--cols); padding: 0 var(--space-3); }
+.head-label { border-left: 1px solid var(--line); color: var(--ink-muted); font: 600 13px/20px var(--font-sans); grid-column: -2; padding: var(--space-1) 0 var(--space-1) var(--space-3); }
+.with-action .head { grid-template-columns: var(--cols) 36px; }
+.with-action .head-label { grid-column: -3; }
 .tr { align-items: center; border-bottom: 1px solid var(--line); display: grid; gap: var(--space-3); grid-template-columns: var(--cols); padding: var(--space-2) var(--space-3); position: relative; }
 .with-action .tr { grid-template-columns: var(--cols) 36px; }
 .act { display: flex; justify-content: flex-end; }
 .tr:first-child { border-top: 1px solid var(--line); }
 .tr:hover { background: var(--surface-alt); }
 .tr.on { background: var(--purple-soft); }
-.rk, .ar, .ct { color: var(--ink-muted); font: 500 14px/20px var(--font-sans); margin: 0; }
-.rk { text-align: right; }
+.rk, .ar, .ct, .num { color: var(--ink-muted); font: 500 14px/20px var(--font-sans); margin: 0; }
+.rk, .num { text-align: right; }
 .play { align-items: center; background: none; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); color: var(--ink); cursor: pointer; display: flex; height: 32px; justify-content: center; padding: 0; width: 32px; }
 .play:hover { border-color: var(--primary); color: var(--link); }
 .on .play { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
@@ -147,14 +163,14 @@ function countShare(piece) {
 .ti-link:focus-visible::after { border-radius: var(--radius-sm); outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .play, .artist-link, .up, .act { position: relative; z-index: 1; }
 .artist-link:hover { color: var(--link); text-decoration: underline; }
-.cnt { display: flex; flex-direction: column; gap: 2px; }
-.ctrk { background: var(--surface-alt); border-radius: var(--radius-pill); height: 6px; overflow: hidden; }
-.on .ctrk { background: var(--surface); }
-.fill { background: var(--purple); border-radius: var(--radius-pill); display: block; height: 100%; }
+.cnt { align-items: center; align-self: stretch; border-left: 1px solid var(--line); display: flex; margin-block: calc(var(--space-2) * -1); padding: var(--space-2) 0 var(--space-2) var(--space-3); }
+.bar { background: color-mix(in srgb, var(--purple) 22%, transparent); border-radius: var(--radius-sm); box-sizing: border-box; min-width: 40px; padding: var(--space-1) var(--space-2); }
+.bar .ct { color: var(--ink); display: block; font: 500 14px/20px var(--font-sans); }
 
 @media (max-width: 720px) {
-  .rows.counted { --cols: 32px 40px minmax(0, 1fr); }
-  .rows.ranked.counted { --cols: 20px 32px 40px minmax(0, 1fr); }
-  .cnt { display: none; }
+  .track-rows.counted { --cols: 32px 40px minmax(0, 1fr) 88px; }
+  .track-rows.ranked.counted { --cols: 20px 32px 40px minmax(0, 1fr) 88px; }
+  .track-rows.numeric { --cols: 32px 40px minmax(0, 1fr) 64px; }
+  .track-rows.ranked.numeric { --cols: 20px 32px 40px minmax(0, 1fr) 64px; }
 }
 </style>

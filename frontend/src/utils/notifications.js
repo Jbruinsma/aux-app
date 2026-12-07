@@ -1,4 +1,5 @@
 import { fetchAPI, request } from '@/utils/api.js'
+import { durationWords } from '@/utils/time.js'
 import { API_BASE_URL } from '@/utils/variables.js'
 
 const quiet = { notifyOnError: false }
@@ -19,16 +20,13 @@ export function notificationPlaylistRoute(notification) {
 }
 
 const MINUTE = 60_000
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
+const DAY = 24 * 60 * MINUTE
 
-// "just now", "5 min ago", "3 h ago", "2 d ago", then the date
+// "just now", "5 minutes ago", "3 hours ago", "2 days ago", then the date
 export function timeAgo(isoDate, now = Date.now()) {
   const elapsed = now - new Date(isoDate).getTime()
   if (!(elapsed >= 0)) return ''
   if (elapsed < MINUTE) return 'just now'
-  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)} min ago`
-  if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)} h ago`
-  if (elapsed < 7 * DAY) return `${Math.floor(elapsed / DAY)} d ago`
+  if (elapsed < 7 * DAY) return `${durationWords(elapsed)} ago`
   return new Date(isoDate).toLocaleDateString()
 }

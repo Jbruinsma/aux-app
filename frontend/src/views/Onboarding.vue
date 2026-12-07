@@ -42,7 +42,7 @@
         <div class="side">
           <form v-if="step === 'USERNAME'" class="name-form" @submit.prevent="submitUsername">
             <p class="eyebrow">Step 1 of 2</p>
-            <h1 ref="heading" tabindex="-1">Pick a username</h1>
+            <h1 ref="heading" tabindex="-1">Pick a Username</h1>
             <p class="lead">This is how people find you on Aux. You can't change it yet, so choose carefully.</p>
 
             <label class="label" for="onboarding-username">Username</label>
@@ -81,7 +81,7 @@
               @{{ userStore.userData.username }}
             </p>
             <p class="eyebrow">Step 2 of 2</p>
-            <h1 ref="heading" tabindex="-1">Add a profile photo</h1>
+            <h1 ref="heading" tabindex="-1">Add a Profile Photo</h1>
             <p id="onboarding-photo-hint" class="lead">A JPEG or PNG, at least 256 × 256 pixels and up to 5MB. We'll crop it to a square.</p>
 
             <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>

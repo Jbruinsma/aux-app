@@ -2,11 +2,13 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { useMusicStore } from '@/stores/music.js'
 import { useNotificationStore } from '@/stores/notification.js'
+import { fetchAPI } from '@/utils/api.js'
 import { clockOffset, fetchFriends, positionOf } from '@/utils/friends.js'
+import { API_BASE_URL } from '@/utils/variables.js'
 
 // How often to check the friend while listening along, until the backend sends their changes live (the
-// `listen-along` event in ../backend/BACKEND_REQUESTS.md). One request each time, out of 120 a minute
-export const ALONG_CHECK_MS = 5_000
+// `listen-along` event in ../backend/BACKEND_REQUESTS.md). One request each time, out of 120 a minute (20 of them)
+export const ALONG_CHECK_MS = 3_000
 // Online, listening friends come first, so the friend is on the first page unless more than 50 are listening
 const CHECK_LIMIT = 50
 // Further apart than this and the player jumps to where the friend is: they seeked, or the two drifted
@@ -26,10 +28,12 @@ export const useListenAlongStore = defineStore('listenAlong', () => {
   let timer = null
   let checking = false
 
-  // `offset`: clockOffset() of the response `target` came in
-  async function start(target, offset = 0) {
+  // `offset`: clockOffset() of the response `target` came in. `target` is a Friend, or someone from their profile
+  // ({ userId, username, pfpUrl, nowPlaying }) with `fromProfile`: not a friend, so they aren't in the friends list and
+  // are checked on their profile instead ("Listen Along from a profile" in ../backend/BACKEND_REQUESTS.md)
+  async function start(target, offset = 0, { fromProfile = false } = {}) {
     stop({ quiet: true })
-    friend.value = target
+    friend.value = fromProfile ? { ...target, fromProfile: true } : target
     friendWasPlaying = false
     await follow(target.nowPlaying, offset)
     if (friend.value?.userId !== target.userId) return
@@ -61,8 +65,10 @@ export const useListenAlongStore = defineStore('listenAlong', () => {
       friendWasPlaying = true
       const started = await musicStore.playPieces([piece], 0)
       if (!started || !friend.value) return
-      // Worked out after the stream arrives, so the wait for it counts
+      // Worked out again when the audio is ready and when it starts (musicStore.seekClock), so the time the audio takes to
+      // load, which is long on a slow connection, doesn't leave the listener behind
       musicStore.seekOnLoad = positionOf(listen, offset)
+      musicStore.seekClock = () => positionOf(listen, offset)
       if (switching) notify().neutral(`${name} changed songs: now playing ${piece.name}`)
       return
     }
@@ -84,6 +90,14 @@ export const useListenAlongStore = defineStore('listenAlong', () => {
     checking = true
     const following = friend.value
     try {
+      if (following.fromProfile) {
+        const profile = await fetchAPI(`${API_BASE_URL}/api/users/profile/${encodeURIComponent(following.username)}`, { notifyOnError: false })
+        if (friend.value !== following) return
+        // No longer allowed to see them, or they stopped: paused
+        friend.value = { ...following, nowPlaying: profile?.canListenAlong === false ? null : (profile?.nowPlaying ?? null) }
+        await follow(friend.value.nowPlaying, clockOffset(profile))
+        return
+      }
       const response = await fetchFriends({ limit: CHECK_LIMIT })
       if (friend.value !== following) return
       const latest = (response?.friends ?? []).find((f) => f.userId === following.userId)

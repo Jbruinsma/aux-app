@@ -4,7 +4,7 @@
     <main>
       <section class="welcome">
         <div class="wrap">
-          <h1 class="greeting">Welcome back, {{ username }}</h1>
+          <h1 class="greeting">Welcome Back, {{ username }}</h1>
         </div>
       </section>
 
@@ -53,16 +53,23 @@
                       </span>
                       <span v-if="!recent.preview" class="card-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" /></svg></span>
                     </span>
-                    <span class="card-body">
+                    <span class="card-body card-body-top">
                       <span class="card-title">{{ item.musicPiece.name }}</span>
-                      <span v-if="item.musicPiece.artistSummary?.artistName" class="card-meta">{{ item.musicPiece.artistSummary.artistName }}</span>
-                      <span v-if="item.musicPiece.uploader" class="card-uploader">
-                        <img v-if="item.musicPiece.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(item.musicPiece.uploader.pfpUrl)" alt="" loading="lazy" />
-                        <span v-else class="uploader-pfp uploader-initial" aria-hidden="true">{{ item.musicPiece.uploader.username.charAt(0).toUpperCase() }}</span>
-                        <span class="uploader-name"><span class="sr-only">Uploaded by </span>{{ item.musicPiece.uploader.username }}</span>
-                      </span>
                     </span>
                   </component>
+                  <span v-if="item.musicPiece.artistSummary?.artistName || item.musicPiece.uploader" class="card-sub">
+                    <router-link
+                      v-if="!recent.preview && item.musicPiece.artistSummary?.artistName && item.musicPiece.artistSummary.artistId"
+                      class="card-meta card-artist"
+                      :to="{ name: 'Artist', params: { artistId: item.musicPiece.artistSummary.artistId } }"
+                    >{{ item.musicPiece.artistSummary.artistName }}</router-link>
+                    <span v-else-if="item.musicPiece.artistSummary?.artistName" class="card-meta">{{ item.musicPiece.artistSummary.artistName }}</span>
+                    <span v-if="item.musicPiece.uploader" class="card-uploader">
+                      <img v-if="item.musicPiece.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(item.musicPiece.uploader.pfpUrl)" alt="" loading="lazy" />
+                      <span v-else class="uploader-pfp uploader-initial" aria-hidden="true">{{ item.musicPiece.uploader.username.charAt(0).toUpperCase() }}</span>
+                      <span class="uploader-name"><span class="sr-only">Uploaded by </span>{{ item.musicPiece.uploader.username }}</span>
+                    </span>
+                  </span>
                   <router-link
                     v-if="!recent.preview && item.playlistId && item.playlistOwnerUsername"
                     class="card-playlist"
@@ -169,11 +176,18 @@
                     </span>
                   </button>
                   <router-link class="card-main" :to="{ name: 'Piece', params: { musicPieceId: piece.musicPieceId } }">
-                    <span class="card-body">
+                    <span class="card-body card-body-top">
                       <span class="card-title">{{ piece.name }}</span>
-                      <span v-if="piece.artistSummary?.artistName" class="card-meta">{{ piece.artistSummary.artistName }}</span>
                     </span>
                   </router-link>
+                  <span v-if="piece.artistSummary?.artistName" class="card-sub">
+                    <router-link
+                      v-if="piece.artistSummary.artistId"
+                      class="card-meta card-artist"
+                      :to="{ name: 'Artist', params: { artistId: piece.artistSummary.artistId } }"
+                    >{{ piece.artistSummary.artistName }}</router-link>
+                    <span v-else class="card-meta">{{ piece.artistSummary.artistName }}</span>
+                  </span>
                   <button type="button" class="card-edit" :aria-label="`Edit ${piece.name}`" title="Edit song" @click="editDialog.open(piece)">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z" />
@@ -460,9 +474,15 @@ button.card-main:focus-visible, a.card-main:focus-visible { outline: 2px solid v
 .card-initial { background: var(--purple-soft); color: var(--link); font: 800 56px/1 var(--font-sans); }
 .rank { background: var(--primary); border-radius: var(--radius-pill); color: var(--on-primary); font: 600 12px/16px var(--font-sans); left: var(--space-3); padding: 2px var(--space-2); position: absolute; top: var(--space-3); }
 .card-body { background: var(--surface-alt); border-top: 1px solid var(--line); display: flex; flex: 1; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-4); }
+.card-body-top { padding-bottom: 0; }
+.card-sub { background: var(--surface-alt); display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 var(--space-4) var(--space-3); }
+.card-sub .card-uploader { margin-top: var(--space-1); }
+.card-artist { text-decoration: none; }
+a.card-artist:hover { color: var(--link); text-decoration: underline; }
+a.card-artist:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .card-title { font: 600 16px/24px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.card-main:hover .card-title, a.card-main:hover .card-title, .playing .card-title { color: var(--link); }
-.playing .card-body { background: var(--purple-soft); }
+.playing .card-body, .playing .card-sub { background: var(--purple-soft); }
 .card-uploader { align-items: center; color: var(--ink-muted); display: flex; font: 500 12px/16px var(--font-sans); gap: var(--space-1); margin-top: var(--space-1); min-width: 0; }
 .uploader-pfp { border-radius: var(--radius-pill); flex: none; height: 16px; object-fit: cover; width: 16px; }
 .uploader-initial { background: var(--primary); color: var(--on-primary); display: grid; font: 700 10px/1 var(--font-sans); place-items: center; }

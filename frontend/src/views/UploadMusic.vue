@@ -35,7 +35,7 @@
         </div>
 
         <div class="fields">
-          <h1>Upload a song</h1>
+          <h1>Upload a Song</h1>
           <p v-if="targetPlaylist" class="lead">It's added to your playlist once it's uploaded.</p>
 
           <div class="field">

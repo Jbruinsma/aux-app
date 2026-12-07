@@ -17,7 +17,7 @@ const details = (overrides) => ({
   artistSummary: { artistId: 'a1', artistName: 'Tame Impala', artistPfpUrl: null },
   album: { albumId: 'l1', albumName: 'Currents' }, usesAlbumCover: false,
   uploader: { userId: 'u_up', pfpUrl: null, username: 'justin' },
-  tags: ['psychedelic', 'synth'], isPublic: true, isFavorite: false, isAvailable: true,
+  tags: ['Psychedelic', 'Synth'], isPublic: true, isFavorite: false, isAvailable: true,
   durationSeconds: 467, playCount: 1280, createdAt: '2026-10-03T21:28:57Z', ...overrides,
 })
 
@@ -47,7 +47,7 @@ it('shows the song with its details, and asks visitors to log in to favorite', a
   await render()
   expect(fetchAPI).toHaveBeenCalledWith(expect.stringContaining('/api/music-pieces/m1'), { notifyOnError: false })
   const text = wrapper.text()
-  for (const part of ['Let It Happen', 'Tame Impala', 'Currents', 'justin', 'psychedelic', 'synth', '7:47', '1,280', 'Oct 3, 2026']) {
+  for (const part of ['Let It Happen', 'Tame Impala', 'Currents', 'justin', 'Psychedelic', 'Synth', '7:47', '1,280', 'Oct 3, 2026']) {
     expect(text).toContain(part)
   }
   expect(text).toContain('Log in to favorite')
@@ -114,13 +114,13 @@ it('says the song is not on Aux on a 404, and offers a retry on other errors', a
   fetchAPI.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404, code: 'MUSIC_PIECE_NOT_FOUND' }))
   wrapper = mount(MusicPiecePage, { global: { stubs: { AppHeader: true, AppFooter: true, EditPieceDialog: true, RouterLink: { template: '<a><slot /></a>' } } } })
   await flushPromises()
-  expect(wrapper.text()).toContain("This song isn't on Aux")
+  expect(wrapper.text()).toContain("This Song Isn't on Aux")
   wrapper.unmount()
 
   fetchAPI.mockRejectedValueOnce(Object.assign(new Error('down'), { status: 500 })).mockResolvedValueOnce(details())
   wrapper = mount(MusicPiecePage, { global: { stubs: { AppHeader: true, AppFooter: true, EditPieceDialog: true, RouterLink: { template: '<a><slot /></a>' } } } })
   await flushPromises()
-  expect(wrapper.text()).toContain("We couldn't load this song")
+  expect(wrapper.text()).toContain("We Couldn't Load This Song")
   await button('Try again').trigger('click')
   await flushPromises()
   expect(wrapper.get('h1').text()).toBe('Let It Happen')

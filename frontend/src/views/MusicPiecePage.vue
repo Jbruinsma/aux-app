@@ -15,13 +15,13 @@
       </div>
 
       <section v-else-if="status === 'missing'" class="page-state">
-        <h1>This song isn't on Aux</h1>
+        <h1>This Song Isn't on Aux</h1>
         <p class="meta">It may have been deleted, or it's private.</p>
         <router-link :to="{ name: 'Dashboard' }" class="btn secondary">Go home</router-link>
       </section>
 
       <section v-else-if="status === 'error'" class="page-state">
-        <h1>We couldn't load this song</h1>
+        <h1>We Couldn't Load This Song</h1>
         <p class="meta">Check that the server is running, then try again.</p>
         <button type="button" class="btn secondary" @click="loadPiece">Try again</button>
       </section>

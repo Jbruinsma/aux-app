@@ -49,8 +49,14 @@ it("lists friends with who's online, what they're playing or last played, and li
   const rows = wrapper.findAll('.fr')
   expect(rows.map((row) => row.get('.name').text())).toEqual(['getty', 'tow', 'test1', 'test3'])
   expect(rows.map((row) => row.get('.status').text().replace(', online', ''))).toEqual(['Listening Now', 'Online', '3 hours ago', 'No plays yet'])
+  // Spotify's listening activity: the short time on the right of the name (an equalizer while they're listening)
+  expect(rows.map((row) => row.get('.when').text())).toEqual(['', '18 minutes', '3 hours', ''])
+  expect(rows[0].find('.when .eq').exists()).toBe(true)
+  expect(rows.map((row) => row.get('.track').text())).toEqual(['Violent Crimes•Kanye West', 'Bando•Kendrick Lamar', 'Swimming Pools (Drank)•Kendrick Lamar', 'No plays yet'])
   expect(rows.map((row) => row.find('.dot').exists())).toEqual([true, true, false, false])
   expect(rows.map((row) => row.find('.ti').exists() ? row.get('.ti').text() : null)).toEqual(['Violent Crimes', 'Bando', 'Swimming Pools (Drank)', null])
+  // The third line names the album when the song is on one, else says what it does
+  expect(rows.map((row) => row.find('.ctx-text').exists() ? row.get('.ctx-text').text() : null)).toEqual(['Listening Now', null, null, null])
   expect(JSON.parse(rows[0].get('.ti').attributes('href'))).toEqual({ name: 'Piece', params: { musicPieceId: 'm1' } })
   expect(JSON.parse(rows[0].get('.ar').attributes('href'))).toEqual({ name: 'Artist', params: { artistId: 'a_m1' } })
   expect(JSON.parse(rows[0].get('.name').attributes('href'))).toEqual({ name: 'Profile', params: { username: 'getty' } })
@@ -58,12 +64,15 @@ it("lists friends with who's online, what they're playing or last played, and li
   expect(rows.map((row) => row.find('.act button').exists())).toEqual([true, false, false, false])
 })
 
-it('plays a song from its cover', async () => {
+it('opens the exact song from its title and never starts playing it from the row', async () => {
   await render()
   const playPieces = vi.spyOn(useMusicStore(), 'playPieces').mockResolvedValue(true)
-  await wrapper.findAll('.cover-btn')[1].trigger('click')
-  expect(playPieces).toHaveBeenCalledWith([FRIENDS[1].lastPlayed.musicPiece], 0)
-  expect(wrapper.findAll('.cover-btn')[1].attributes('aria-label')).toBe('Play Bando by Kendrick Lamar')
+  expect(wrapper.find('.ctx button').exists()).toBe(false)
+  expect(wrapper.find('button.cover-btn').exists()).toBe(false)
+  await wrapper.findAll('.ctx')[0].trigger('click')
+  await wrapper.findAll('.ti')[1].trigger('click')
+  expect(playPieces).not.toHaveBeenCalled()
+  expect(JSON.parse(wrapper.findAll('.ti')[1].attributes('href'))).toEqual({ name: 'Piece', params: { musicPieceId: 'm2' } })
 })
 
 it('listens along: shows the bar and highlights the row, and Stop ends it', async () => {
@@ -97,7 +106,7 @@ it('shows Show more until every friend is loaded', async () => {
 it('says when there are no friends yet, or the list fails', async () => {
   await render({ totalResults: 0, friends: [] })
   expect(wrapper.text()).toContain('No friends yet')
-  expect(wrapper.text()).toContain('Find people')
+  expect(wrapper.text()).toContain('Search above to follow people')
   wrapper.unmount()
   fetchAPI.mockReset()
   fetchAPI.mockRejectedValue(new Error('down'))
@@ -105,4 +114,11 @@ it('says when there are no friends yet, or the list fails', async () => {
   await flushPromises()
   expect(wrapper.text()).toContain("We couldn't load your friends")
   expect(wrapper.text()).toContain('Try again')
+})
+
+it('names the album on the third line when the song is on one', async () => {
+  const song = { ...piece('m9', 'Nights', 'Frank Ocean'), album: { albumId: 'l1', albumName: 'Blonde' } }
+  await render({ totalResults: 1, friends: [friend('juno', { last: song, minutes: 5 })] })
+  expect(wrapper.get('.ctx-text').text()).toBe('Blonde')
+  expect(wrapper.get('.when').text()).toBe('5 minutes')
 })

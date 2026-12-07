@@ -6,13 +6,13 @@
       <p v-if="status === 'loading'" class="meta page-state">Loading @{{ username }}…</p>
 
       <section v-else-if="status === 'missing'" class="page-state">
-        <h1>No one here goes by @{{ username }}</h1>
+        <h1>No One Here Goes by @{{ username }}</h1>
         <p class="meta">Check the spelling, or find people from your home screen.</p>
         <router-link :to="{ name: 'Dashboard' }" class="btn secondary">Go home</router-link>
       </section>
 
       <section v-else-if="status === 'error'" class="page-state">
-        <h1>We couldn't load this profile</h1>
+        <h1>We Couldn't Load This Profile</h1>
         <p class="meta">Check that the server is running, then try again.</p>
         <button type="button" class="btn secondary" @click="loadProfile">Try again</button>
       </section>
@@ -64,19 +64,39 @@
               >{{ profile.isFollowing ? 'Following' : profile.followingMe ? 'Follow back' : 'Follow' }}</button>
               <p v-if="followError" class="error" role="alert">{{ followError }}</p>
             </template>
+            <div v-if="listening" class="listening">
+              <p class="now">
+                <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="now-text">Listening to <b>{{ listening.musicPiece.name }}</b><template v-if="listening.musicPiece.artistSummary?.artistName"> · {{ listening.musicPiece.artistSummary.artistName }}</template></span>
+              </p>
+              <button
+                v-if="alongHere"
+                type="button"
+                class="btn secondary action"
+                :aria-label="`Stop Listening Along with ${profile.username}`"
+                @click="along.stop()"
+              >Stop Listening Along</button>
+              <button
+                v-else-if="profile.canListenAlong !== false"
+                type="button"
+                class="btn primary action"
+                :aria-label="`Listen Along with ${profile.username}`"
+                @click="startAlong"
+              >Listen Along</button>
+            </div>
           </ProfileCard>
         </aside>
 
         <div class="main-col">
           <section v-if="compatibility" class="compatibility" aria-labelledby="compatibility-heading">
-            <h2 id="compatibility-heading">Your compatibility</h2>
+            <h2 id="compatibility-heading">Your Compatibility</h2>
             <div class="compatibility-body">
               <p class="compatibility-score">
                 <span class="compatibility-percent">{{ profile.compatibility }}<span class="compatibility-unit">%</span></span>
                 <span class="compatibility-level">{{ compatibility.label }}</span>
               </p>
               <div class="compatibility-meter" role="img" :aria-label="`${profile.compatibility} percent compatible`">
-                <span v-for="n in 5" :key="n" class="compatibility-segment" :class="{ filled: n <= compatibility.filled }"></span>
+                <span class="compatibility-fill" :style="{ width: `${profile.compatibility}%` }"></span>
               </div>
               <p v-if="sharedNames.length" class="compatibility-shared">
                 You both listen to
@@ -90,7 +110,7 @@
           </section>
 
           <section aria-labelledby="recent-heading">
-            <h2 id="recent-heading">Recent tracks</h2>
+            <h2 id="recent-heading">Recent Tracks</h2>
             <TrackRows
               v-if="recentPieces.length"
               :pieces="recentPieces"
@@ -106,7 +126,7 @@
           </section>
 
           <section aria-labelledby="artists-heading">
-            <h2 id="artists-heading">Top artists</h2>
+            <h2 id="artists-heading">Top Artists</h2>
             <ArtistGrid v-if="profile.topArtists?.length" :artists="profile.topArtists" :add-music="false" />
             <EmptyState
               v-else
@@ -119,7 +139,7 @@
           </section>
 
           <section aria-labelledby="favorites-heading">
-            <h2 id="favorites-heading">Favorite artists</h2>
+            <h2 id="favorites-heading">Favorite Artists</h2>
             <ArtistGrid v-if="profile.favoriteArtists?.length" :artists="profile.favoriteArtists" :add-music="false" />
             <EmptyState
               v-else
@@ -132,7 +152,7 @@
           </section>
 
           <section aria-labelledby="albums-heading">
-            <h2 id="albums-heading">Top albums</h2>
+            <h2 id="albums-heading">Top Albums</h2>
             <AlbumGrid v-if="profile.topAlbums?.length" :albums="profile.topAlbums" />
             <EmptyState
               v-else
@@ -210,7 +230,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
@@ -230,10 +250,13 @@ import { compatibilityLevel, nameSeparator } from '@/utils/matches.js'
 import { isFriend, setFollowing } from '@/utils/follows.js'
 import { fetchUploads, fetchUserUploads, groupByArtist } from '@/utils/music.js'
 import { useMusicStore } from '@/stores/music.js'
+import { useListenAlongStore } from '@/stores/listenAlong.js'
+import { clockOffset } from '@/utils/friends.js'
 
 const route = useRoute()
 const userStore = useUserStore()
 const musicStore = useMusicStore()
+const along = useListenAlongStore()
 
 const username = computed(() => route.params.username)
 const loggedIn = computed(() => userStore.loggedIn)
@@ -282,6 +305,32 @@ async function loadProfile() {
     status.value = err.code === 'USER_NOT_FOUND' || err.status === 404 ? 'missing' : 'error'
   }
 }
+
+// What they're playing right now (`nowPlaying`, { musicPiece, at }), when their privacy lets the caller see it. Anyone who
+// can see it can Listen Along from here, followed or not, unless `canListenAlong` says otherwise ("Listen Along from a
+// profile" in ../backend/BACKEND_REQUESTS.md; until the backend sends these, nothing shows)
+const listening = computed(() => {
+  const p = profile.value
+  if (!p || p.isMe || !loggedIn.value) return null
+  return p.nowPlaying?.musicPiece ? p.nowPlaying : null
+})
+const alongHere = computed(() => Boolean(profile.value) && along.friend?.username === profile.value.username)
+
+function startAlong() {
+  const p = profile.value
+  along.start({ userId: p.userId ?? p.username, username: p.username, pfpUrl: p.pfpUrl, nowPlaying: p.nowPlaying }, clockOffset(p), { fromProfile: true })
+}
+
+// While the page is open, what they're playing is asked for again every so often, so the button follows the music. Only
+// once the backend sends the field at all
+const NOW_PLAYING_REFRESH_MS = 15_000
+let nowTimer = null
+onMounted(() => {
+  nowTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && status.value === 'ready' && profile.value && 'nowPlaying' in profile.value && !profile.value.isMe) refreshProfile()
+  }, NOW_PLAYING_REFRESH_MS)
+})
+onBeforeUnmount(() => clearInterval(nowTimer))
 
 // Picks up new counts after a follow, without showing the loading state
 async function refreshProfile() {
@@ -404,9 +453,8 @@ p.page-state { display: block; }
 .compatibility-percent { font: 700 32px/36px var(--font-sans); font-variant-numeric: tabular-nums; }
 .compatibility-unit { color: var(--ink-muted); font-size: 18px; font-weight: 600; margin-left: 1px; }
 .compatibility-level { color: var(--link); font: 600 16px/24px var(--font-sans); }
-.compatibility-meter { display: flex; gap: var(--space-1); }
-.compatibility-segment { background: var(--line); border-radius: var(--radius-pill); flex: 1; height: 6px; }
-.compatibility-segment.filled { background: var(--purple); }
+.compatibility-meter { background: var(--surface-alt); border-radius: var(--radius-pill); height: 8px; overflow: hidden; }
+.compatibility-fill { background: var(--purple); border-radius: var(--radius-pill); display: block; height: 100%; }
 .compatibility-shared { border-top: 1px solid var(--line); color: var(--ink-muted); font: 500 14px/20px var(--font-sans); grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; padding-top: var(--space-3); }
 .compatibility-shared b { color: var(--ink); font-weight: 600; }
 .compatibility-artist { border-radius: var(--radius-sm); text-decoration: none; }
@@ -418,6 +466,17 @@ p.page-state { display: block; }
 .stats dt { font: 600 12px/16px var(--font-sans); color: var(--ink-muted); }
 .stats dd { margin: 0; font: 700 20px/28px var(--font-sans); font-variant-numeric: tabular-nums; }
 .action { margin-top: var(--space-4); text-align: center; }
+.listening { display: flex; flex-direction: column; }
+.now { align-items: center; color: var(--ink-muted); display: flex; font: 500 14px/20px var(--font-sans); gap: var(--space-2); margin: var(--space-4) 0 0; }
+.now-text { min-width: 0; overflow-wrap: anywhere; }
+.now b { color: var(--ink); font-weight: 600; }
+.listening .action { margin-top: var(--space-2); }
+.eq { align-items: flex-end; color: var(--link); display: inline-flex; flex: none; gap: 2px; height: 12px; width: 14px; }
+.eq i { animation: eq 900ms var(--ease) infinite alternate; background: currentColor; border-radius: 1px; display: block; height: 100%; transform-origin: bottom; width: 3px; }
+.eq i:nth-child(2) { animation-delay: -300ms; }
+.eq i:nth-child(3) { animation-delay: -600ms; }
+@keyframes eq { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .eq i { animation: none; } }
 .error { color: var(--danger); font: 500 14px/20px var(--font-sans); margin: var(--space-2) 0 0; }
 .stat-link { background: none; border: 0; border-radius: var(--radius-sm); color: inherit; cursor: pointer; font: inherit; padding: 0; text-decoration: none; }
 .stat-link:hover { color: var(--link); text-decoration: underline; }

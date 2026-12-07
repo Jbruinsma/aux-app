@@ -9,11 +9,16 @@
           </span>
           <span class="card-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" /></svg></span>
         </span>
-        <span class="card-body">
+        <span class="card-body" :class="{ 'has-artist': piece.artistSummary?.artistName }">
           <span class="card-title">{{ piece.name }}</span>
-          <span v-if="piece.artistSummary?.artistName" class="card-meta">{{ piece.artistSummary.artistName }}</span>
         </span>
       </button>
+      <router-link
+        v-if="piece.artistSummary?.artistName && piece.artistSummary.artistId"
+        class="card-artist"
+        :to="{ name: 'Artist', params: { artistId: piece.artistSummary.artistId } }"
+      >{{ piece.artistSummary.artistName }}</router-link>
+      <span v-else-if="piece.artistSummary?.artistName" class="card-artist">{{ piece.artistSummary.artistName }}</span>
     </li>
   </ul>
 </template>
@@ -24,7 +29,8 @@ import { useMusicStore } from '@/stores/music.js'
 import { resolveCoverURL } from '@/utils/display.js'
 import { useDragScroll } from '@/utils/dragScroll.js'
 
-// A sideways row of song cards (cover, title, artist) that play on click. Scrolls by mouse drag as well
+// A sideways row of song cards (cover, title, artist) that play on click; the artist's name opens their page. Scrolls by
+// mouse drag as well
 defineProps({
   pieces: { type: Array, required: true },
   label: { type: String, required: true },
@@ -64,8 +70,11 @@ function playLabel(piece) {
 .card-body { background: var(--surface-alt); border-top: 1px solid var(--line); display: flex; flex: 1; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-4); }
 .card-title { font: 600 16px/24px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-main:hover .card-title, .playing .card-title { color: var(--link); }
-.playing .card-body { background: var(--purple-soft); }
-.card-meta { color: var(--ink-muted); font: 500 14px/20px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-body.has-artist { padding-bottom: 0; }
+.playing .card-body, .playing .card-artist { background: var(--purple-soft); }
+.card-artist { background: var(--surface-alt); color: var(--ink-muted); font: 500 14px/20px var(--font-sans); overflow: hidden; padding: 0 var(--space-4) var(--space-3); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+a.card-artist:hover { color: var(--link); text-decoration: underline; }
+a.card-artist:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
 @media (hover: none) {
   .card-play { opacity: 1; }

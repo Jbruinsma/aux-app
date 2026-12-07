@@ -153,3 +153,29 @@ it("links each name under a cover to the artist's page, or the uploader's profil
   expect(router.currentRoute.value.fullPath).toBe('/artist/a3')
   expect(wrapper.emitted('close')).toHaveLength(1)
 })
+
+it('lets the lyrics view be light or dark whatever the site is, and remembers it', async () => {
+  localStorage.clear()
+  document.documentElement.dataset.theme = 'light'
+  const { setLyricsTheme } = await import('@/utils/lyricsTheme.js')
+  setLyricsTheme(null)
+  await render({ lyricsOpen: true })
+  const root = () => wrapper.get('section.queue-view')
+  const toggle = () => wrapper.get('.controls .left button')
+  // Starts from the site's theme, and sits at the left end of the bottom bar
+  expect(root().attributes('data-theme')).toBe('light')
+  expect(toggle().attributes('aria-label')).toBe('Use dark lyrics')
+
+  await toggle().trigger('click')
+  expect(root().attributes('data-theme')).toBe('dark')
+  expect(toggle().attributes('aria-label')).toBe('Use light lyrics')
+  expect(localStorage.getItem('aux-lyrics-theme')).toBe('dark')
+  // The site itself stays as it was
+  expect(document.documentElement.dataset.theme).toBe('light')
+
+  await wrapper.setProps({ lyricsOpen: false })
+  expect(root().attributes('data-theme')).toBeUndefined()
+  expect(wrapper.find('.controls .left button').exists()).toBe(false)
+  setLyricsTheme(null)
+  localStorage.clear()
+})

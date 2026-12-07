@@ -1,11 +1,13 @@
 import { fetchAPI } from '@/utils/api.js'
+import { durationWords, elapsedSince } from '@/utils/time.js'
 import { API_BASE_URL } from '@/utils/variables.js'
 
 export const FRIENDS_PAGE = 20
 // The most the endpoint returns at once
 const MAX_PAGE = 50
-// The events stream has nothing for friends, so the page asks again this often while it's open
-export const REFRESH_MS = 30_000
+// The events stream has nothing for friends, so the page asks again this often while it's open: a friend who starts a
+// song shows as listening within a few seconds. One request each time, out of 120 a minute
+export const REFRESH_MS = 5_000
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -54,20 +56,25 @@ export function positionOf(listen, offset = 0, now = Date.now()) {
   return Math.max(0, (now + offset - started) / 1000)
 }
 
-// "Just now", "5 min ago", "1 hour ago", "Yesterday", "3 days ago", then the date
+// "Just now", "5 minutes ago", "1 hour ago", "Yesterday", "3 days ago", then the date (month written out). Empty when
+// the time is missing or can't be real
 export function playedAgo(isoDate, now = Date.now()) {
-  const elapsed = now - Date.parse(isoDate ?? '')
-  if (!(elapsed >= 0)) return ''
+  const elapsed = elapsedSince(isoDate, now)
+  if (elapsed === null) return ''
   if (elapsed < MINUTE) return 'Just now'
-  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)} min ago`
-  if (elapsed < DAY) {
-    const hours = Math.floor(elapsed / HOUR)
-    return hours === 1 ? '1 hour ago' : `${hours} hours ago`
-  }
+  if (elapsed < DAY) return `${durationWords(elapsed)} ago`
   const days = Math.floor(elapsed / DAY)
   if (days === 1) return 'Yesterday'
   if (days < 7) return `${days} days ago`
-  return new Date(now - elapsed).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return new Date(now - elapsed).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
+}
+
+// How long a friend has been away, for the right of their row: "Just now", "5 minutes", "2 hours", "3 days",
+// "2 weeks", "4 months", "1 year". Empty when the time is missing or can't be real
+export function playedAway(isoDate, now = Date.now()) {
+  const elapsed = elapsedSince(isoDate, now)
+  if (elapsed === null) return ''
+  return durationWords(elapsed) ?? 'Just now'
 }
 
 // The line under a friend's name: "Listening Now", "Online", or when they last played

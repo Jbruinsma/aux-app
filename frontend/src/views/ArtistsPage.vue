@@ -35,7 +35,7 @@
 
       <div class="wrap body">
         <section v-if="query" aria-labelledby="results-heading">
-          <h2 id="results-heading">Artists matching “{{ query }}”</h2>
+          <h2 id="results-heading">Artists Matching “{{ query }}”</h2>
           <EmptyState v-if="results.error" tone="error" icon="mic" :title="results.error" text="Check that the server is running, then try again." />
           <EmptyState v-else-if="results.loading && !results.items.length" tone="loading" icon="mic" title="Searching…" />
           <EmptyState
@@ -54,7 +54,7 @@
 
         <template v-else>
           <section v-if="!ARTIST_DIRECTORY_MOCKED" aria-labelledby="all-heading">
-            <h2 id="all-heading">All artists</h2>
+            <h2 id="all-heading">All Artists</h2>
             <EmptyState v-if="directory.error" tone="error" icon="mic" :title="directory.error" text="Check that the server is running, then try again." />
             <EmptyState v-else-if="directory.loading && !directory.items.length" tone="loading" icon="mic" title="Loading artists…" />
             <EmptyState v-else-if="!directory.items.length" icon="mic" title="No artists yet" text="Upload a song and create its artist." />
@@ -67,7 +67,7 @@
           </section>
 
           <section aria-labelledby="favorites-heading">
-            <h2 id="favorites-heading">Your favorite artists</h2>
+            <h2 id="favorites-heading">Your Favorite Artists</h2>
             <p v-if="ARTIST_DIRECTORY_MOCKED" class="meta lead">Browsing every artist on Aux is coming soon. Until then, search for one by name.</p>
             <EmptyState v-if="favorites.error" tone="error" icon="mic" :title="favorites.error" text="Check that the server is running, then refresh the page." />
             <EmptyState v-else-if="favorites.loading" tone="loading" icon="mic" title="Loading your favorite artists…" />

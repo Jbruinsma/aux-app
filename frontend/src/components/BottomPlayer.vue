@@ -23,7 +23,7 @@
       @next="nextTrack"
       @shuffle="toggleShuffle"
       @repeat="musicStore.cycleRepeat()"
-      @seek="v => progress = v"
+      @seek="userSeek"
       :lyrics-open="lyricsOpen"
       @lyrics="setMobileLyrics(!lyricsOpen)"
     />
@@ -57,7 +57,7 @@
       @next="nextTrack"
       @shuffle="toggleShuffle"
       @repeat="musicStore.cycleRepeat()"
-      @seek="v => progress = v"
+      @seek="userSeek"
       @volume="v => volume = v"
       :lyrics-open="lyricsOpen"
       @lyrics="lyricsOpen = !lyricsOpen"
@@ -72,7 +72,7 @@
       :can-play="canPlay"
       :can-skip="canSkip"
       @close="setMobileLyrics(false)"
-      @scrub="v => progress = v"
+      @scrub="userSeek"
       @toggle-play="togglePlay"
       @prev="prevTrack"
       @next="nextTrack"
@@ -214,7 +214,7 @@
       </div>
     </div>
 
-    <audio v-if="currentMusicPiece?.mp3File" ref="audioRef" :key="`${currentMusicPiece.uuid}-${forceShowPlayer}`" :src="currentMusicPiece.mp3File" preload="metadata" controls @loadedmetadata="onLoadedMetadata" @timeupdate="onTimeUpdate" @ended="onTrackEnd" @error="onAudioError" @seeking="onSeeking" @playing="nowPlaying.schedule()" @pause="nowPlaying.schedule()" @seeked="nowPlaying.schedule()" style="width:0; height:0; opacity:0;"></audio>
+    <audio v-if="currentMusicPiece?.mp3File" ref="audioRef" :key="`${currentMusicPiece.uuid}-${forceShowPlayer}`" :src="currentMusicPiece.mp3File" preload="metadata" controls @loadedmetadata="onLoadedMetadata" @timeupdate="onTimeUpdate" @ended="onTrackEnd" @error="onAudioError" @seeking="onSeeking" @playing="onPlaying" @pause="nowPlaying.schedule()" @seeked="nowPlaying.schedule()" style="width:0; height:0; opacity:0;"></audio>
 
     <div class="progress-bar-container" :class="{ collapsed, 'queue-open': queueOpen }" v-if="shouldShowPlayer && !isMobile" :inert="queueOpen">
       <span class="time">{{ formattedCurrentTime }}</span>
@@ -228,7 +228,7 @@
         :disabled="!canPlay" aria-label="Seek"
         :aria-valuetext="`${formattedCurrentTime} of ${formattedDuration}`"
         :style="{ '--fill': progressFill }"
-        @input="e => progress = parseFloat(e.target.value)"
+        @input="e => userSeek(parseFloat(e.target.value))"
       />
       <span class="time">{{ formattedDuration }}</span>
     </div>
@@ -239,6 +239,7 @@
 import { computed, watch, watchEffect, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useMusicStore } from '@/stores/music.js'
 import { useUserStore } from '@/stores/user.js'
+import { useListenAlongStore } from '@/stores/listenAlong.js'
 import { resolveCoverURL } from '@/utils/display.js'
 import { nowPlayingReporter } from '@/utils/playback.js'
 import MobilePlayer from '@/components/MobilePlayer.vue'
@@ -331,8 +332,17 @@ function closeFullView() {
   setQueueOpen(false)
 }
 
-function seekTo(seconds) {
+const listenAlong = useListenAlongStore()
+
+// Moving the song yourself (the slider, a lyric line) leaves Listen Along: otherwise its next check would pull you
+// back to where your friend is
+function userSeek(seconds) {
+  if (listenAlong.friend) listenAlong.stop()
   progress.value = seconds
+}
+
+function seekTo(seconds) {
+  userSeek(seconds)
   if (!isPlaying.value) togglePlay()
 }
 
@@ -452,7 +462,8 @@ async function onLoadedMetadata() {
   duration.value = audio.duration
   musicStore.duration = audio.duration
   lastTime = null
-  const target = musicStore.seekOnLoad ?? musicStore.position
+  // Listen Along asks where the friend is now, not where they were when the song was picked
+  const target = musicStore.seekClock?.() ?? musicStore.seekOnLoad ?? musicStore.position
   musicStore.seekOnLoad = null
 
   if (target > 0 && target < duration.value) {
@@ -466,6 +477,21 @@ async function onLoadedMetadata() {
   audio.volume = volume.value
   if (isPlaying.value) {
     audio.play().catch(onPlayBlocked)
+  }
+}
+
+// Playback can begin a while after the metadata arrives. Listen Along catches up to the friend once, as it starts
+const START_DRIFT_SECONDS = 1
+function onPlaying() {
+  nowPlaying.schedule()
+  const audio = audioRef.value
+  const clock = musicStore.seekClock
+  if (!audio || !clock) return
+  musicStore.seekClock = null
+  const target = clock()
+  if (target < audio.duration && Math.abs(audio.currentTime - target) > START_DRIFT_SECONDS) {
+    audio.currentTime = target
+    musicStore.position = target
   }
 }
 
@@ -489,7 +515,9 @@ let lastTime = null
 
 function onTimeUpdate() {
   const audio = audioRef.value
-  if (!audio || musicStore.seekOnLoad !== null) return
+  // A timeupdate that was already queued when a seek began (a clicked lyric line, the slider) still carries the old
+  // time: taking it would write it back as `progress` and send the audio back to where it was
+  if (!audio || audio.seeking || musicStore.seekOnLoad !== null) return
   if (lastTime !== null) {
     const step = audio.currentTime - lastTime
     if (step > 0 && step < MAX_LISTEN_STEP) musicStore.recordListening(step)
