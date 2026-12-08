@@ -4,7 +4,7 @@
 
     <main class="main">
       <div class="bar">
-        <button type="button" class="btn text back" @click="goBack">
+        <button v-if="route.params.id" type="button" class="btn text back" @click="goBack">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>
           Back
         </button>
@@ -25,6 +25,16 @@
         <div class="state-actions">
           <router-link class="btn primary" :to="{ name: 'Upload' }">Upload song</router-link>
           <button type="button" class="btn secondary" @click="goBack">Go back</button>
+        </div>
+      </section>
+
+      <section v-else-if="status === 'nothing'" class="page-state">
+        <EmptyState
+          title="Play a song to start discovering"
+          text="Discover finds songs like the last one you played. Play something and come back."
+        />
+        <div class="state-actions">
+          <router-link class="btn primary" :to="{ name: 'Explore' }">Explore music</router-link>
         </div>
       </section>
 
@@ -114,9 +124,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute, useRouter } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import { useEventsStore } from '@/stores/events.js'
 import { useMusicStore } from '@/stores/music.js'
 import { MIN_RESULTS, buildLayout, fetchDiscover, slotAt } from '@/utils/discover.js'
 import { resolveCoverURL } from '@/utils/display.js'
+import { fetchTopPieces } from '@/utils/explore.js'
 import { tagLabel } from '@/utils/tags.js'
 
 const DWELL_MS = 2000 // how long the focus stays on a piece before its details show
@@ -146,13 +158,47 @@ function artistName(piece) {
   return piece?.artistSummary?.artistName ?? ''
 }
 
+// The Discover tab has no song in its address: it starts from the song in the player (the last one played, which the
+// player remembers across visits), else the latest of the `recents` event (which can still be on its way when the page
+// opens, and only holds plays that counted), else this week's most played song. Undefined when there's none of them
+const RECENTS_WAIT_MS = 2500
+function lastPlayedId() {
+  const events = useEventsStore()
+  const first = () => events.recents?.recents?.[0]?.musicPiece?.musicPieceId
+  if (events.recents || events.status === 'error') return Promise.resolve(first())
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { stop(); resolve(undefined) }, RECENTS_WAIT_MS)
+    const stop = watch(() => events.recents, (body) => {
+      if (!body) return
+      clearTimeout(timer)
+      stop()
+      resolve(first())
+    })
+  })
+}
+
+async function pickSeedId() {
+  const playing = musicStore.currentMusicPiece.uuid
+  if (playing) return playing
+  const recent = await lastPlayedId()
+  if (recent) return recent
+  const top = await fetchTopPieces().catch(() => [])
+  return top?.[0]?.musicPieceId
+}
+
 async function load() {
-  const id = route.params.id
+  const requested = route.params.id
   status.value = 'loading'
   stopDwell()
   try {
+    const id = requested ?? await pickSeedId()
+    if (route.params.id !== requested) return
+    if (!id) {
+      status.value = 'nothing'
+      return
+    }
     const data = await fetchDiscover(id)
-    if (route.params.id !== id) return
+    if (route.params.id !== requested) return
     seed.value = data.seed
     results.value = data.musicPieces
     if (data.musicPieces.length < MIN_RESULTS) {
@@ -166,7 +212,7 @@ async function load() {
     measure()
     intro()
   } catch (err) {
-    if (err.sessionEnded || route.params.id !== id) return
+    if (err.sessionEnded || route.params.id !== requested) return
     status.value = err.status === 404 ? 'missing' : 'error'
   }
 }

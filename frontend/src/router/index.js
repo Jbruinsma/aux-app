@@ -18,7 +18,6 @@ import Discover from '@/views/Discover.vue'
 import ExplorePage from '@/views/ExplorePage.vue'
 import ExploreTag from '@/views/ExploreTag.vue'
 import ArtistPage from '@/views/ArtistPage.vue'
-import ArtistsPage from '@/views/ArtistsPage.vue'
 import ChartsPage from '@/views/ChartsPage.vue'
 import MusicPiecePage from '@/views/MusicPiecePage.vue'
 import { useUserStore } from '@/stores/user.js'
@@ -87,7 +86,7 @@ const routes = [
     beforeEnter: () => (useUserStore().loggedIn ? true : { name: 'Login' }),
   },
   {
-    path: '/discover/:id',
+    path: '/discover/:id?',
     name: 'Discover',
     component: Discover,
     beforeEnter: () => (useUserStore().loggedIn ? true : { name: 'Login' }),
@@ -99,14 +98,10 @@ const routes = [
   { path: '/add/:username/:id', name: 'Add', component: AddMusic },
   { path: '/add-friends/:username/:id', name: 'AddFriends', component: AddFriends },
   { path: '/edit-playlist/:username/:id', name: 'Edit', component: EditPlaylist },
-  { path: '/artist/:artistId', name: 'Artist', component: ArtistPage, meta: { nav: 'Artists' } },
+  { path: '/artist/:artistId', name: 'Artist', component: ArtistPage, meta: { nav: 'Explore' } },
   { path: '/piece/:musicPieceId', name: 'Piece', component: MusicPiecePage },
-  {
-    path: '/artists',
-    name: 'Artists',
-    component: ArtistsPage,
-    beforeEnter: () => (useUserStore().loggedIn ? true : { name: 'Login' }),
-  },
+  // The Artists tab became a search tab on Explore. Old links and bookmarks land there
+  { path: '/artists', redirect: { name: 'Explore', query: { category: 'ARTISTS' } } },
 ]
 
 const router = createRouter({

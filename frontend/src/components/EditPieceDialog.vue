@@ -19,7 +19,7 @@
             @dragleave="dragOver = false"
             @drop.prevent="onDropCover"
           >
-            <img v-if="coverPreview" :src="coverPreview" alt="Cover preview" />
+            <img v-if="coverShown" :src="coverShown" alt="Cover preview" />
             <span v-else class="drop-hint">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21" />
@@ -37,7 +37,8 @@
             aria-describedby="edit-cover-hint"
             @change="onPickCover($event.target.files[0])"
           />
-          <p id="edit-cover-hint" class="hint">A JPEG or PNG, at least 256 × 256 pixels and up to 5MB. It's cropped to a square.</p>
+          <p v-if="usingAlbumCover" id="edit-cover-hint" class="hint">Using the cover of {{ album.albumName }}. Choose your own to use that instead.</p>
+          <p v-else id="edit-cover-hint" class="hint">A JPEG or PNG, at least 256 × 256 pixels and up to 5MB. It's cropped to a square.</p>
         </div>
 
         <div class="fields">
@@ -47,6 +48,19 @@
           </div>
 
           <ArtistPicker ref="artistPicker" v-model="artist" />
+
+          <div v-if="artist?.artistId" class="field">
+            <label class="label" for="edit-album">Album</label>
+            <select id="edit-album" v-model="albumId" class="input" aria-describedby="edit-album-hint" :disabled="saving">
+              <option value="">None, it's a single</option>
+              <option v-for="item in albumOptions" :key="item.albumId" :value="item.albumId">{{ item.albumName }}</option>
+            </select>
+            <label v-if="album" class="check">
+              <input v-model="useAlbumCover" type="checkbox" :disabled="saving" />
+              Use the album cover
+            </label>
+            <p id="edit-album-hint" class="hint">{{ albumHint }}</p>
+          </div>
           <TagPicker ref="tagPicker" v-model="tags" :error="tagsError" :disabled="saving" @update:model-value="tagsError = ''" />
 
           <fieldset class="field visibility">
@@ -82,9 +96,10 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import ArtistPicker from '@/components/ArtistPicker.vue'
 import TagPicker from '@/components/TagPicker.vue'
+import { fetchArtistAlbums } from '@/utils/albums.js'
 import { isTagsError, tagsChanged, tagsErrorMessage } from '@/utils/tags.js'
 import { resolveCoverURL } from '@/utils/display.js'
 import { PHOTO_ERRORS, photoProblem } from '@/utils/photo.js'
@@ -113,6 +128,47 @@ const tags = ref([])
 const tagsError = ref('')
 const tagPicker = ref(null)
 
+// The album: "" is a single. The albums offered are the picked artist's, with the song's current one kept in the list so
+// it can always be shown. A song on an album uses its cover unless "Use the album cover" is unticked, and choosing a
+// cover of your own unticks it. Moving to another artist takes the song off its album (the server does the same)
+const albums = ref([])
+const albumId = ref('')
+const useAlbumCover = ref(true)
+const albumOptions = computed(() => {
+  const current = piece.value?.album
+  const onArtist = artist.value?.artistId === piece.value?.artistSummary?.artistId
+  if (current && onArtist && !albums.value.some((item) => item.albumId === current.albumId)) return [current, ...albums.value]
+  return albums.value
+})
+const album = computed(() => albumOptions.value.find((item) => item.albumId === albumId.value) ?? null)
+const usingAlbumCover = computed(() => Boolean(album.value && useAlbumCover.value && !coverFile.value))
+const coverShown = computed(() => (usingAlbumCover.value && album.value.coverUrl ? resolveCoverURL(album.value.coverUrl) : coverPreview.value))
+const albumHint = computed(() => {
+  if (album.value) return `It's on ${album.value.albumName}.`
+  return albumOptions.value.length ? `Or put it on one of ${artist.value.artistName}'s albums.` : 'This artist has no albums yet. Make one from a song\'s upload or the artist page.'
+})
+
+let albumsRequest = 0
+let albumsFor = null
+async function loadAlbums(artistId) {
+  const id = ++albumsRequest
+  albumsFor = artistId
+  albums.value = []
+  try {
+    const items = await fetchArtistAlbums(artistId)
+    if (id === albumsRequest) albums.value = items
+  } catch {
+    // Only the current album and "None" are offered
+  }
+}
+
+watch(() => artist.value?.artistId, (artistId) => {
+  if (!artistId || !piece.value) return
+  // A different artist leaves the old album behind
+  if (artistId !== piece.value.artistSummary?.artistId) albumId.value = ''
+  if (artistId !== albumsFor) loadAlbums(artistId)
+})
+
 const changes = computed(() => {
   if (!piece.value) return {}
   const result = {}
@@ -121,6 +177,17 @@ const changes = computed(() => {
   if (artist.value && artist.value.artistId !== piece.value.artistSummary?.artistId) result.artistId = artist.value.artistId
   if (visibility.value !== null && visibility.value !== piece.value.isPublic) result.isPublic = visibility.value
   if (coverFile.value) result.coverImage = coverFile.value
+  const wasOn = piece.value.album?.albumId ?? ''
+  if (albumId.value !== wasOn) {
+    if (!albumId.value) result.removeFromAlbum = true
+    else {
+      result.albumId = albumId.value
+      // A cover of your own can't be sent along with "use the album's"
+      if (!coverFile.value) result.useAlbumCover = useAlbumCover.value
+    }
+  } else if (albumId.value && !coverFile.value && useAlbumCover.value !== Boolean(piece.value.usesAlbumCover)) {
+    result.useAlbumCover = useAlbumCover.value
+  }
   if (tagsChanged(tags.value, piece.value.tags ?? [])) result.tags = [...tags.value]
   return result
 })
@@ -136,6 +203,11 @@ function open(target, focusTags = false) {
   visibility.value = target.isPublic ?? null
   clearCover()
   coverPreview.value = target.coverUrl ? resolveCoverURL(target.coverUrl) : ''
+  albums.value = []
+  albumsFor = null
+  albumId.value = target.album?.albumId ?? ''
+  useAlbumCover.value = target.album ? Boolean(target.usesAlbumCover) : true
+  if (artist.value?.artistId) loadAlbums(artist.value.artistId)
   error.value = ''
   tags.value = [...(target.tags ?? [])]
   tagsError.value = ''
@@ -177,6 +249,7 @@ async function onPickCover(file) {
   clearCover()
   coverFile.value = file
   coverPreview.value = URL.createObjectURL(file)
+  useAlbumCover.value = false
 }
 
 async function save() {

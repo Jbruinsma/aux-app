@@ -14,6 +14,7 @@ const FIELDS = {
   uploads: 'uploads',
   notifications: 'notifications',
   matches: 'matches',
+  listeners: 'listeners',
 }
 const FIRST_RETRY_MS = 1000
 const MAX_RETRY_MS = 30_000
@@ -27,7 +28,10 @@ export const useEventsStore = defineStore('events', () => {
   const uploads = ref(null)
   const notifications = ref(null)
   const matches = ref(null)
-  const fields = { invites, recents, topArtists, library, uploads, notifications, matches }
+  // { listeners: [{ userId, username, pfpUrl }] }: who is listening along with you. Null until the backend sends the event
+  // ("`listeners` event" in ../backend/BACKEND_REQUESTS.md)
+  const listeners = ref(null)
+  const fields = { invites, recents, topArtists, library, uploads, notifications, matches, listeners }
 
   // idle (logged out) | connecting | open | error (couldn't connect; still retrying)
   const status = ref('idle')
@@ -161,5 +165,5 @@ export const useEventsStore = defineStore('events', () => {
     connect()
   }
 
-  return { invites, recents, topArtists, library, uploads, notifications, matches, status, connect, disconnect, restart }
+  return { invites, recents, topArtists, library, uploads, notifications, matches, listeners, status, connect, disconnect, restart }
 })

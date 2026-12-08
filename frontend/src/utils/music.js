@@ -47,7 +47,10 @@ function audioLength(file) {
   })
 }
 
-// [ArtistSummary], at most 20, sorted by name
+// The most artists the search returns
+export const ARTIST_SEARCH_LIMIT = 20
+
+// [ArtistSummary], at most ARTIST_SEARCH_LIMIT, sorted by name
 export function searchArtists(query) {
   return fetchAPI(`${API_BASE_URL}/api/artists?${new URLSearchParams({ q: query })}`, { notifyOnError: false })
 }

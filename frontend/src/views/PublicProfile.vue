@@ -76,6 +76,7 @@
                 :aria-label="`Stop Listening Along with ${profile.username}`"
                 @click="along.stop()"
               >Stop Listening Along</button>
+              <p v-else-if="along.isListeningToYou(profile)" class="along-note">{{ profile.username }} is listening along with you.</p>
               <button
                 v-else-if="profile.canListenAlong !== false"
                 type="button"
@@ -471,6 +472,7 @@ p.page-state { display: block; }
 .now-text { min-width: 0; overflow-wrap: anywhere; }
 .now b { color: var(--ink); font-weight: 600; }
 .listening .action { margin-top: var(--space-2); }
+.along-note { color: var(--ink-muted); font: 500 14px/20px var(--font-sans); margin: var(--space-2) 0 0; }
 .eq { align-items: flex-end; color: var(--link); display: inline-flex; flex: none; gap: 2px; height: 12px; width: 14px; }
 .eq i { animation: eq 900ms var(--ease) infinite alternate; background: currentColor; border-radius: 1px; display: block; height: 100%; transform-origin: bottom; width: 3px; }
 .eq i:nth-child(2) { animation-delay: -300ms; }

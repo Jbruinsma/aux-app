@@ -161,3 +161,28 @@ it('searches from Explore, opening on the tab named in the link, and Cancel goes
   expect(section('results-heading').exists()).toBe(false)
   expect(section('tags-heading').exists()).toBe(true)
 })
+
+it('searches artists first, then people, music and playlists, with artists from their own endpoint', async () => {
+  vi.useFakeTimers()
+  backend({
+    '/api/tags': [],
+    '/api/core/top': [],
+    '/api/artists': [{ artistId: 'a1', artistName: 'Tame Impala', artistPfpUrl: null }],
+    '/api/core/search': { results: [{ userId: 'u9', username: 'tamefan', profilePictureUrl: null }], totalResults: 1 },
+  })
+  await render()
+  expect(wrapper.get('#explore-search').attributes('placeholder')).toBe('Search artists, people, music and playlists')
+  await wrapper.get('#explore-search').setValue('tame')
+  await vi.advanceTimersByTimeAsync(400)
+  await flushPromises()
+  expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Artists', 'People', 'Music', 'Playlists'])
+  expect(wrapper.get('[aria-selected="true"]').text()).toBe('Artists')
+  expect(fetchAPI.mock.calls.at(-1)[0]).toContain('/api/artists?q=tame')
+  expect(wrapper.get('.artists .name').text()).toBe('Tame Impala')
+  expect(wrapper.find('button.more').exists()).toBe(false)
+
+  await wrapper.findAll('[role="tab"]')[1].trigger('click')
+  await flushPromises()
+  expect(fetchAPI.mock.calls.at(-1)[0]).toContain('category=USERS')
+  expect(wrapper.get('.person-name').text()).toBe('tamefan')
+})

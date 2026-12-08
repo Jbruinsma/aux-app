@@ -44,12 +44,12 @@ ______________________________________________________
 
 ## Every artist, paged
 
-**Frontend:** `ArtistsPage.vue`, `src/utils/artist.js` (`ARTIST_DIRECTORY_MOCKED`). Roadmap task 31.
+**Frontend:** `ExplorePage.vue` (Artists tab), `src/utils/artist.js` (`ARTIST_DIRECTORY_MOCKED`). Roadmap task 31.
 
 ### GET /api/artists/all?cursor=
 
 Public. `{ "artists": [ArtistSummary], "nextCursor": "…" }`, 50 per page, sorted by name (case-insensitive). The
-Artists tab shows it when nothing is typed. `GET /api/artists?q=` stays as the search: it requires `q` and stops at 20.
+Artists tab on Explore shows it when nothing is typed. `GET /api/artists?q=` stays as the search: it requires `q` and stops at 20.
 
 ______________________________________________________
 
@@ -110,18 +110,69 @@ ______________________________________________________
 
 **Frontend:** nothing to change.
 
-Song titles and album names should be stored exactly as typed, because real titles contain words the filter masks.
-Remove `ProfanityFilter.mask(...)` from these four, keeping the trim and blank handling around it:
+Song titles and album names should be stored exactly as typed, because real titles contain words the filter masks, and the
+lyrics service looks a song up by its title as written, so a masked title (`####`) never finds its lyrics. Remove
+`ProfanityFilter.mask(...)` from these four, keeping the trim and blank handling around it:
 
 - `MusicPieceCreationDetails` (`name`)
 - `MusicPieceDetailsUpdate` (`name`)
 - `AlbumCreationDetails` (`albumName`)
 - `AlbumDetailsUpdate` (`albumName`)
 
-Also drop "Profanity is masked" from their `@Schema` descriptions, and "masks profanity" from the comment on
-`YoutubeImportService.cleanTitle`. Everything else stays filtered: usernames, playlist names, artist names and tags.
-Names already saved stay masked; their uploaders can rename them from the song's Edit dialog, and album editors from
-the album's.
+Also drop "Profanity is masked" from their `@Schema` descriptions (and from `docs/openapi.json`), and "masks profanity"
+from the comment on `YoutubeImportService.cleanTitle`. Everything else stays filtered: usernames, playlist names, artist
+names and tags. Names already saved stay masked: the next section fixes the 22 song titles.
+
+______________________________________________________
+
+## Fix the 22 song titles the filter already masked
+
+**Frontend:** nothing to change. Run this after "Song titles and album names aren't masked" above is deployed, so nothing
+masks them again.
+
+22 public songs were saved with their curse word replaced by `#`s, which also stops lyrics from loading (the lyrics
+service looks the title up as written). This puts the title back with one letter of the word starred (`B*tch`, not
+`Bitch`), the way we agreed for the site. The three `Skit #1`, `#2` and `#4` songs have a real `#` and are left alone.
+
+Run it on the server's database, after a backup (`sqlite3 aux.db ".backup aux-before-rename.db"`). Each `UPDATE` matches
+by `public_id` (the `m_…` id in the app) and only when the name still reads as the masked one, so a title someone has
+already fixed is skipped. Paste it into the `sqlite3` shell up to the `SELECT` and read the count before the `COMMIT;`: it should be `22`; if it
+isn't, type `ROLLBACK;` instead and check which `UPDATE` matched nothing. Songs that were private when the list was made aren't in it: `SELECT public_id, name FROM
+music_pieces WHERE name LIKE '%#%';` afterwards should list only the three skits. The top songs are cached, so a title
+can show the old name for a few minutes.
+
+Two things to know: `Forgiveless (feat. Ol' Dirty B*stard)` is on the server twice (`m_6FOqE0` and `m_rlnAYt`), so one of
+them could be deleted. `Nude`, `XXX.` and `PERRO NEGRO` are on the filter's list but aren't curse words as titles; they
+are starred here as asked, and could be restored to `Nude`, `XXX.` and `PERRO NEGRO` instead.
+
+```sql
+BEGIN;
+UPDATE music_pieces SET name = 'F*K SUMN' WHERE public_id = 'm_hVflgU' AND name = '### SUMN';
+UPDATE music_pieces SET name = 'F*K U X2' WHERE public_id = 'm_OHjs5C' AND name = '### U X2';
+UPDATE music_pieces SET name = 'N*de' WHERE public_id = 'm_0vvNgJ' AND name = '####';
+UPDATE music_pieces SET name = 'R*pe Me' WHERE public_id = 'm_mVz8IU' AND name = '#### Me';
+UPDATE music_pieces SET name = 'P*ss On Your Grave (feat. Kanye West)' WHERE public_id = 'm_dz9yXy' AND name = '#### On Your Grave (feat. Kanye West)';
+UPDATE music_pieces SET name = 'P*ssy & Millions' WHERE public_id = 'm_eNlv0I' AND name = '##### & Millions';
+UPDATE music_pieces SET name = 'F*CKING YOUNG / PERFECT (feat. Charlie Wilson, Chaz Bundick, Sydney Bennett & Kali Uchis)' WHERE public_id = 'm_sr24pF' AND name = '####### YOUNG / PERFECT (feat. Charlie Wilson, Chaz Bundick, Sydney Bennett & Kali Uchis)';
+UPDATE music_pieces SET name = 'B*tch, Don’t Kill My Vibe' WHERE public_id = 'm_NK4KB5' AND name = '#####, Don’t Kill My Vibe';
+UPDATE music_pieces SET name = 'B*tch, Don’t Kill My Vibe (Remix)' WHERE public_id = 'm_bChg7D' AND name = '#####, Don’t Kill My Vibe (Remix)';
+UPDATE music_pieces SET name = 'X*X.' WHERE public_id = 'm_tG62I2' AND name = '###.';
+UPDATE music_pieces SET name = 'Dubai Sh*t' WHERE public_id = 'm_irxDw5' AND name = 'Dubai ####';
+UPDATE music_pieces SET name = 'Forgiveless (feat. Ol'' Dirty B*stard)' WHERE public_id = 'm_6FOqE0' AND name = 'Forgiveless (feat. Ol'' Dirty #######)';
+UPDATE music_pieces SET name = 'Forgiveless (feat. Ol'' Dirty B*stard)' WHERE public_id = 'm_rlnAYt' AND name = 'Forgiveless (feat. Ol'' Dirty #######)';
+UPDATE music_pieces SET name = 'GOODBYE B*TCH!' WHERE public_id = 'm_EyJ0Nn' AND name = 'GOODBYE #####!';
+UPDATE music_pieces SET name = 'HYFR (Hell Ya F*cking Right)' WHERE public_id = 'm_9SizP1' AND name = 'HYFR (Hell Ya ####### Right)';
+UPDATE music_pieces SET name = 'I Guess It’s F*ck Me' WHERE public_id = 'm_TEV8X4' AND name = 'I Guess It’s #### Me';
+UPDATE music_pieces SET name = 'Ignant Sh*t' WHERE public_id = 'm_7nC7Gq' AND name = 'Ignant ####';
+UPDATE music_pieces SET name = 'Janice ST*U' WHERE public_id = 'm_wYGsid' AND name = 'Janice ####';
+UPDATE music_pieces SET name = 'Jumbotron Sh*t Poppin' WHERE public_id = 'm_kOYkYA' AND name = 'Jumbotron #### Poppin';
+UPDATE music_pieces SET name = 'PERRO N*GRO' WHERE public_id = 'm_2RRw1u' AND name = 'PERRO #####';
+UPDATE music_pieces SET name = 'That''s My B*tch' WHERE public_id = 'm_D6b3gB' AND name = 'That''s My #####';
+UPDATE music_pieces SET name = 'Vigilante Sh*t' WHERE public_id = 'm_doCn5Z' AND name = 'Vigilante ####';
+-- Expect 22 here. Fewer means a title was already edited (its UPDATE matched nothing): ROLLBACK; and look.
+SELECT count(*) FROM music_pieces WHERE public_id IN ('m_hVflgU', 'm_OHjs5C', 'm_0vvNgJ', 'm_mVz8IU', 'm_dz9yXy', 'm_eNlv0I', 'm_sr24pF', 'm_NK4KB5', 'm_bChg7D', 'm_tG62I2', 'm_irxDw5', 'm_6FOqE0', 'm_rlnAYt', 'm_EyJ0Nn', 'm_9SizP1', 'm_TEV8X4', 'm_7nC7Gq', 'm_wYGsid', 'm_kOYkYA', 'm_2RRw1u', 'm_D6b3gB', 'm_doCn5Z') AND name LIKE '%*%';
+COMMIT;
+```
 
 ______________________________________________________
 
@@ -198,6 +249,21 @@ Sent on connect and whenever it changes, so the player can show "Muaz is Listeni
 ```
 
 Empty when nobody is. `PlaylistOwner` is the existing `{ userId, username, pfpUrl }`.
+
+The Friends page and profiles use it now (`stores/events.js`, `listeners`): a friend who's listening along with you shows
+"Listening Along with You" instead of a Listen Along button, since two people listening along with each other would each
+wait on the other forever. Until the event exists nothing shows, so the rule has to be the backend's too:
+`PUT /api/users/me/listen-along` should answer `409 LISTENING_ALONG_WITH_YOU` when that friend is already listening along
+with the caller. And a new `listeners` event shouldn't be able to arrive for someone the caller is following: whoever
+started second is the one refused.
+
+### When a friend was last active
+
+`lastPlayed.at` is when a *counted* play was recorded, and a play only counts after `minListenSeconds`. A friend who
+listens to part of a song and stops shows as away for weeks (seen while testing: "2 weeks" a minute after stopping).
+Please add `lastActiveAt` to `Friend`: when `nowPlaying` last ended or their player last reported anything, whichever is
+later. The frontend uses it for "5 minutes" on the right of each row. Until then it remembers the moment it saw a friend
+stop, which only works if the Friends page was open at the time.
 
 ### Listening privacy: who can see what you play, and who can listen along
 

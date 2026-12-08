@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
+import { useEventsStore } from '@/stores/events.js'
+import { useMusicStore } from '@/stores/music.js'
 import { fetchAPI } from '@/utils/api.js'
 import Discover from './Discover.vue'
 
@@ -50,4 +52,39 @@ it("explains a song that can't be used", async () => {
   fetchAPI.mockRejectedValue({ status: 404, code: 'MUSIC_PIECE_NOT_FOUND' })
   await render()
   expect(wrapper.text()).toContain("This Song Can't Be Used for Discover")
+})
+
+it('starts from the last song played when the tab has no song in its address', async () => {
+  route.params = {}
+  useEventsStore().recents = { recents: [{ musicPiece: piece('last') }] }
+  fetchAPI.mockResolvedValue(response(8))
+  await render()
+  expect(fetchAPI).toHaveBeenCalledWith(expect.stringContaining('/api/music-pieces/mlast/discover'), { notifyOnError: false })
+  expect(wrapper.find('.viewport').exists()).toBe(true)
+  // There's nothing to go back to from a tab
+  expect(wrapper.find('.back').exists()).toBe(false)
+})
+
+it("falls back to this week's top song, and asks for a play when there's nothing at all", async () => {
+  route.params = {}
+  useEventsStore().recents = { recents: [] }
+  fetchAPI.mockImplementation(async (url) => (url.endsWith('/api/core/top') ? [piece('top')] : response(8)))
+  await render()
+  expect(fetchAPI).toHaveBeenCalledWith(expect.stringContaining('/api/music-pieces/mtop/discover'), { notifyOnError: false })
+  wrapper.unmount()
+
+  fetchAPI.mockReset()
+  fetchAPI.mockResolvedValue([])
+  await render()
+  expect(wrapper.text()).toContain('Play a song to start discovering')
+})
+
+it('starts from the song in the player first, since recents only holds plays that counted', async () => {
+  route.params = {}
+  useMusicStore().currentMusicPiece = { ...useMusicStore().currentMusicPiece, uuid: 'mplaying' }
+  useEventsStore().recents = { recents: [{ musicPiece: piece('last') }] }
+  fetchAPI.mockResolvedValue(response(8))
+  await render()
+  expect(fetchAPI).toHaveBeenCalledWith(expect.stringContaining('/api/music-pieces/mplaying/discover'), { notifyOnError: false })
+  expect(wrapper.find('.viewport').exists()).toBe(true)
 })
