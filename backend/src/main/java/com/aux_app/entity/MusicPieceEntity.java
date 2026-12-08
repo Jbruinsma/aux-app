@@ -54,6 +54,13 @@ public class MusicPieceEntity {
     @Column(name = "uses_album_cover", nullable = false)
     private Boolean usesAlbumCover = false;
 
+    // Place on the album's tracklist; both null when unknown or for a single. See setTrack
+    @Column(name = "disc_number")
+    private Integer discNumber;
+
+    @Column(name = "track_number")
+    private Integer trackNumber;
+
     @Column(name = "created_at")
     private Instant createdAt;
 
@@ -89,6 +96,8 @@ public class MusicPieceEntity {
     public Boolean getIsPublic() { return isPublic; }
     public String getAlbumId() { return albumId; }
     public boolean usesAlbumCover() { return Boolean.TRUE.equals(usesAlbumCover); }
+    public Integer getDiscNumber() { return discNumber; }
+    public Integer getTrackNumber() { return trackNumber; }
 
     public void setIsPublic(Boolean isPublic) { this.isPublic = isPublic; }
     public void setCoverUrl(String coverUrl) { this.coverUrl = coverUrl; }
@@ -99,6 +108,12 @@ public class MusicPieceEntity {
     public void setSizeBytes(Integer sizeBytes) { this.sizeBytes = sizeBytes; }
     public void setAlbumId(String albumId) { this.albumId = albumId; }
     public void setUsesAlbumCover(boolean usesAlbumCover) { this.usesAlbumCover = usesAlbumCover; }
+
+    // No track number means no disc number either; a track number without a disc is on disc 1
+    public void setTrack(Integer discNumber, Integer trackNumber) {
+        this.trackNumber = trackNumber;
+        this.discNumber = trackNumber == null ? null : discNumber == null ? 1 : discNumber;
+    }
 
     // Outside any playlist. Inside one, see PlaybackEventService.isPlayable
     public boolean isPlayableBy(String userId) {

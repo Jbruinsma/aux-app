@@ -97,7 +97,9 @@ public interface PlaylistRepository extends JpaRepository<PlaylistEntity, String
                     Integer.valueOf(1).equals(row.getPieceIsPublic()),
                     Integer.valueOf(1).equals(row.getIsFavorite()),
                     Integer.valueOf(1).equals(row.getIsAvailable()),
-                    Integer.valueOf(1).equals(row.getIsAvailable()) ? row.getPlayCount() : null));
+                    Integer.valueOf(1).equals(row.getIsAvailable()) ? row.getPlayCount() : null,
+                    row.getDiscNumber(),
+                    row.getTrackNumber()));
         }
         return pieces;
     }
@@ -126,6 +128,7 @@ public interface PlaylistRepository extends JpaRepository<PlaylistEntity, String
                    al.public_id AS albumId,
                    al.album_name AS albumName,
                    CAST(mp.uses_album_cover AS INTEGER) AS usesAlbumCover,
+                   mp.disc_number AS discNumber, mp.track_number AS trackNumber,
                    (uft.user_id IS NOT NULL) AS isFavorite,
                    -- PlaybackEventService.isPlayable in SQL
                    CASE WHEN mp.is_public = 1 OR mp.uploader_user_id = :userId
@@ -189,6 +192,8 @@ public interface PlaylistRepository extends JpaRepository<PlaylistEntity, String
         String getAlbumId(); // null for a single
         String getAlbumName();
         Integer getUsesAlbumCover(); // 1 or 0
+        Integer getDiscNumber(); // null when unknown
+        Integer getTrackNumber();
         Integer getIsFavorite(); // 1 or 0
         Integer getIsAvailable(); // 1 or 0
         String getCallerStatus(); // caller's playlist_members row; null if they have none

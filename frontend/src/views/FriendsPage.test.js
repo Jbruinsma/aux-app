@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
-import { fetchAPI } from '@/utils/api.js'
+import { fetchAPI, request } from '@/utils/api.js'
+import { useEventsStore } from '@/stores/events.js'
 import { useListenAlongStore } from '@/stores/listenAlong.js'
 import { useMusicStore } from '@/stores/music.js'
 import { useNotificationStore } from '@/stores/notification.js'
@@ -14,7 +15,7 @@ vi.mock('@/utils/api.js', () => ({ fetchAPI: vi.fn(), postToAPI: vi.fn(), reques
 const piece = (id, name, artistName = 'Kendrick Lamar') => ({ musicPieceId: id, name, coverUrl: `/covers/${id}.webp`, artistSummary: { artistId: `a_${id}`, artistName } })
 const at = (minutesAgo) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
 const friend = (username, { online = false, now = null, last = null, minutes = 0 } = {}) => ({
-  userId: `u_${username}`, username, pfpUrl: null, isOnline: online,
+  userId: `u_${username}`, username, pfpUrl: null, isOnline: online, canListenAlong: true, lastActiveAt: null,
   nowPlaying: now ? { musicPiece: now, at: at(1) } : null,
   lastPlayed: last ? { musicPiece: last, at: at(minutes) } : null,
 })
@@ -29,6 +30,7 @@ let wrapper
 beforeEach(() => {
   setActivePinia(createPinia())
   fetchAPI.mockReset()
+  request.mockReset().mockResolvedValue(undefined)
 })
 afterEach(() => {
   wrapper?.unmount()
@@ -83,6 +85,7 @@ it('listens along: shows the bar and highlights the row, and Stop ends it', asyn
     music.isPlaying = true
     return true
   })
+  request.mockResolvedValueOnce({ username: 'getty', serverTime: new Date().toISOString(), nowPlaying: FRIENDS[0].nowPlaying, endedReason: null })
   await wrapper.get('.act button').trigger('click')
   await flushPromises()
   expect(wrapper.get('.along-bar').text()).toContain('Listening Along with getty')
@@ -137,4 +140,19 @@ it("shows who is listening along with you, and doesn't let you listen along with
   expect(await useListenAlongStore().start(FRIENDS[0])).toBe(false)
   expect(play).not.toHaveBeenCalled()
   expect(useNotificationStore().message).toContain("getty is listening along with you, so you can't listen along with them.")
+})
+
+it("hides Listen Along when the friend's settings leave you out", async () => {
+  await render({ totalResults: 1, friends: [{ ...FRIENDS[0], canListenAlong: false }] })
+  expect(wrapper.find('.act button').exists()).toBe(false)
+})
+
+it('replaces a friend\'s row from the friends event and keeps the order', async () => {
+  await render()
+  expect(wrapper.findAll('.fr .name').map((n) => n.text())).toEqual(['getty', 'tow', 'test1', 'test3'])
+  useEventsStore().friendChange = { ...FRIENDS[2], isOnline: true, nowPlaying: { musicPiece: piece('m9', 'Alright'), at: new Date().toISOString() } }
+  await flushPromises()
+  expect(wrapper.findAll('.fr .name').map((n) => n.text())).toEqual(['test1', 'getty', 'tow', 'test3'])
+  expect(wrapper.findAll('.fr')[0].text()).toContain('Alright')
+  expect(fetchAPI).toHaveBeenCalledTimes(1)
 })

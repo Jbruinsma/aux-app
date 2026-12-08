@@ -3,6 +3,7 @@ package com.aux_app.entity;
 import java.time.Instant;
 
 import com.aux_app.dto.users.FollowsVisibility;
+import com.aux_app.dto.users.ListeningAudience;
 import com.aux_app.dto.users.OnboardingStep;
 import com.aux_app.dto.users.UserRole;
 import jakarta.persistence.Column;
@@ -60,6 +61,14 @@ public class UserEntity {
     @Column(name = "follows_visibility", nullable = false)
     private FollowsVisibility followsVisibility = FollowsVisibility.EVERYONE;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "listening_visibility", nullable = false)
+    private ListeningAudience listeningVisibility = ListeningAudience.FRIENDS;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "listen_along_audience", nullable = false)
+    private ListeningAudience listenAlongAudience = ListeningAudience.FRIENDS;
+
     protected UserEntity() {}
 
     public UserEntity(
@@ -91,6 +100,14 @@ public class UserEntity {
     public OnboardingStep getOnboardingStep() { return onboardingStep; }
     public UserRole getRole() { return role; }
     public FollowsVisibility getFollowsVisibility() { return followsVisibility; }
+    public ListeningAudience getListeningVisibility() { return listeningVisibility; }
+    public ListeningAudience getListenAlongAudience() { return listenAlongAudience; }
+
+    public void setListeningPrivacy(ListeningAudience listeningVisibility, ListeningAudience listenAlongAudience) {
+        this.listeningVisibility = listeningVisibility;
+        this.listenAlongAudience = listenAlongAudience;
+        this.updatedAt = Instant.now();
+    }
 
     public void setFollowsVisibility(FollowsVisibility followsVisibility) {
         this.followsVisibility = followsVisibility;

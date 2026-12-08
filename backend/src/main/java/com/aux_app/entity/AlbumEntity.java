@@ -34,6 +34,10 @@ public class AlbumEntity {
     @Column(name = "created_by_user_id")
     private String createdByUserId;
 
+    // 'FOUND', 'MISSING', or null when Apple's catalog hasn't been asked yet; see AlbumCatalogService
+    @Column(name = "catalog_status")
+    private String catalogStatus;
+
     @Column(name = "created_at")
     private Instant createdAt;
 
@@ -59,9 +63,11 @@ public class AlbumEntity {
     public String getCoverUrl() { return coverUrl; }
     public String getCreatedByUserId() { return createdByUserId; }
     public Instant getCreatedAt() { return createdAt; }
+    public String getCatalogStatus() { return catalogStatus; }
 
     public void setAlbumName(String albumName) { this.albumName = albumName; }
     public void setCoverUrl(String coverUrl) { this.coverUrl = coverUrl; }
+    public void setCatalogStatus(String catalogStatus) { this.catalogStatus = catalogStatus; }
 
     // The album's creator, or the creator of its artist
     public boolean isEditableBy(String userId, ArtistEntity artist) {

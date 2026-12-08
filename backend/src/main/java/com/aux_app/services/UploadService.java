@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.ByteBuffer;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,6 +23,8 @@ import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -244,10 +248,11 @@ public class UploadService {
         }
     }
 
-    // mp3FileUrl in music_pieces holds this key; turn it into a playable URL with signedAudioUrl.
-    public record StoredTrack(String key, int durationSeconds, int sizeBytes) {}
+    // mp3FileUrl in music_pieces holds this key; turn it into a playable URL with signedAudioUrl. discNumber and
+    // trackNumber come from the MP3's ID3 tag (TPOS, TRCK), null when it has none
+    public record StoredTrack(String key, int durationSeconds, int sizeBytes, Integer discNumber, Integer trackNumber) {}
 
-    record Mp3(byte[] frames, int durationSeconds) {}
+    record Mp3(byte[] frames, int durationSeconds, Integer discNumber, Integer trackNumber) {}
 
     // Stores a batch of MP3s and inserts their music_pieces rows; toPieces builds one row per track, in upload
     // order. All or nothing: if any file is invalid, the quota is exceeded, or the insert fails, no row is
@@ -298,7 +303,8 @@ public class UploadService {
                 String key = "mp3/" + UUID.randomUUID() + ".mp3";
                 audioR2.putObject(put -> put.bucket(audioBucket).key(key).contentType("audio/mpeg"),
                         RequestBody.fromBytes(track.frames()));
-                stored.add(new StoredTrack(key, track.durationSeconds(), track.frames().length));
+                stored.add(new StoredTrack(key, track.durationSeconds(), track.frames().length,
+                        track.discNumber(), track.trackNumber()));
             }
             // Parallel batches from one user can all pass the early check. Writers are serialized here (the
             // write lock is held from BEGIN), so each one sees every committed batch before it and the total
@@ -363,6 +369,63 @@ public class UploadService {
         }
     }
 
+    // {disc, track} from an ID3v2.2-2.4 tag's TPOS and TRCK (TPA and TRK in 2.2): "3" or "3/12", the first number
+    // counts. Null where a frame is missing or out of range (disc 1-20, track 1-99). Read before the tags are stripped
+    static Integer[] readTrackTags(byte[] b) {
+        Integer[] numbers = {null, null};
+        // Whole-tag unsynchronisation (flag 0x80) is rare enough to skip
+        if (b.length < 10 || b[0] != 'I' || b[1] != 'D' || b[2] != '3' || (b[5] & 0x80) != 0) return numbers;
+        int version = b[3];
+        if (version < 2 || version > 4) return numbers;
+        int idLength = version == 2 ? 3 : 4;
+        int headerLength = version == 2 ? 6 : 10;
+        int end = Math.min(b.length, 10 + syncsafe(b, 6));
+        int pos = 10;
+        if (version > 2 && (b[5] & 0x40) != 0 && pos + 4 <= end) {
+            // Extended header: 2.4's size counts itself, 2.3's doesn't
+            pos += version == 4 ? syncsafe(b, pos) : 4 + ByteBuffer.wrap(b, pos, 4).getInt();
+        }
+        while (pos >= 10 && pos + headerLength <= end && b[pos] != 0) {
+            String id = new String(b, pos, idLength, StandardCharsets.ISO_8859_1);
+            int size = switch (version) {
+                case 2 -> (b[pos + 3] & 0xFF) << 16 | (b[pos + 4] & 0xFF) << 8 | (b[pos + 5] & 0xFF);
+                case 3 -> ByteBuffer.wrap(b, pos + 4, 4).getInt();
+                default -> syncsafe(b, pos + 4);
+            };
+            int data = pos + headerLength;
+            if (size < 1 || data + size > end) break;
+            // Compressed, encrypted or otherwise wrapped frames (any format flag) aren't plain text: skip them
+            boolean plain = version == 2 || b[pos + 9] == 0;
+            if (plain && (id.equals("TPOS") || id.equals("TPA"))) {
+                numbers[0] = firstNumber(b, data, size, 20);
+            } else if (plain && (id.equals("TRCK") || id.equals("TRK"))) {
+                numbers[1] = firstNumber(b, data, size, 99);
+            }
+            pos = data + size;
+        }
+        return numbers;
+    }
+
+    private static final Pattern LEADING_NUMBER = Pattern.compile("^\\s*(\\d{1,3})");
+
+    private static int syncsafe(byte[] b, int at) {
+        return (b[at] & 0x7F) << 21 | (b[at + 1] & 0x7F) << 14 | (b[at + 2] & 0x7F) << 7 | (b[at + 3] & 0x7F);
+    }
+
+    // A text frame's leading number, 1 to max, or null. The first byte names the encoding
+    private static Integer firstNumber(byte[] b, int data, int size, int max) {
+        Charset charset = switch (b[data]) {
+            case 1 -> StandardCharsets.UTF_16;
+            case 2 -> StandardCharsets.UTF_16BE;
+            case 3 -> StandardCharsets.UTF_8;
+            default -> StandardCharsets.ISO_8859_1;
+        };
+        Matcher m = LEADING_NUMBER.matcher(new String(b, data + 1, size - 1, charset).replace("\0", ""));
+        if (!m.find()) return null;
+        int n = Integer.parseInt(m.group(1));
+        return n >= 1 && n <= max ? n : null;
+    }
+
     // Walks the MPEG frame chain: checks the format from the bytes (not the filename or Content-Type), sums the
     // exact duration (correct for VBR too), and returns only the frames. The Xing/LAME info frame is a regular
     // frame, so it stays and browsers can still seek in VBR files.
@@ -411,7 +474,9 @@ public class UploadService {
             throw new AuxException(HttpStatus.BAD_REQUEST, "AUDIO_TOO_SHORT",
                     "Track must be at least " + MIN_TRACK_SECONDS + " seconds", "mp3File");
         }
-        return new Mp3(Arrays.copyOfRange(bytes, start, pos), (int) Math.round((double) samples / sampleRate));
+        Integer[] numbers = readTrackTags(bytes);
+        return new Mp3(Arrays.copyOfRange(bytes, start, pos), (int) Math.round((double) samples / sampleRate),
+                numbers[0], numbers[1]);
     }
 
     // Header bits: 11 sync, 2 version (0 = 2.5, 1 reserved, 2 = MPEG-2, 3 = MPEG-1), 2 layer (1 = Layer III),

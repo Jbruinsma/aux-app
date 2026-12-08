@@ -19,6 +19,7 @@ import com.aux_app.repository.ArtistRepository;
 import com.aux_app.repository.MusicPieceRepository;
 import com.aux_app.repository.PlayEventRepository;
 import com.aux_app.repository.UserFavoriteTrackRepository;
+import com.aux_app.services.AlbumCatalogService;
 import com.aux_app.services.AlbumService;
 import com.aux_app.services.LiveEventService;
 import com.aux_app.services.PlaybackEventService;
@@ -39,7 +40,7 @@ class MusicPieceFavoriteTest {
     private final UserFavoriteTrackRepository favorites = mock(UserFavoriteTrackRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final MusicPieceController controller = new MusicPieceController(mock(UploadService.class),
-            mock(ArtistRepository.class), mock(AlbumRepository.class), mock(AlbumService.class), pieces,
+            mock(ArtistRepository.class), mock(AlbumRepository.class), mock(AlbumService.class), mock(AlbumCatalogService.class), pieces,
             mock(PlayEventRepository.class), favorites, mock(PlaybackEventService.class), mock(TagService.class),
             mock(RecommendationService.class), events, mock(YoutubeImportService.class));
 

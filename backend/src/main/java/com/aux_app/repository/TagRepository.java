@@ -72,8 +72,8 @@ public interface TagRepository extends JpaRepository<TagEntity, String> {
     List<String> suggest(@Param("prefix") String prefix, @Param("limit") int limit);
 
     // Each of `tags` (already normalized) with its top :perTag artists, most played in public pieces carrying the tag
-    // since :since (epoch millis) first, then the artist with the newest such piece. An uploader's plays of their own
-    // piece don't count, as in MusicPieceRepository.findTagPieceRows. A tag with no public pieces has no rows.
+    // since :since (epoch millis) first, then the artist with the newest such piece. Uploaders' plays of their own
+    // pieces count, as in MusicPieceRepository.findTagPieceRows. A tag with no public pieces has no rows.
     // played_at is millis when the app writes it, text in seeded rows, so both are read.
     @Query(value = """
             WITH tag_artists AS (
@@ -82,7 +82,6 @@ public interface TagRepository extends JpaRepository<TagEntity, String> {
                 JOIN music_piece_tags mpt ON mpt.tag_id = t.tag_id
                 JOIN music_pieces mp ON mp.music_piece_id = mpt.music_piece_id AND mp.is_public = 1
                 LEFT JOIN play_events pe ON pe.music_piece_id = mp.music_piece_id
-                     AND pe.user_id <> mp.uploader_user_id
                      AND (CASE typeof(pe.played_at) WHEN 'integer' THEN pe.played_at
                           ELSE unixepoch(pe.played_at) * 1000 END) >= :since
                 WHERE t.tag IN (:tags)

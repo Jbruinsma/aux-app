@@ -242,7 +242,8 @@
                 {{ option.label }}<span v-if="option.hint" class="choice-hint">{{ option.hint }}</span>
               </label>
             </fieldset>
-            <p id="listening-hint" class="hint">The song you're playing now and the last one you played. Saved on this browser for now.</p>
+            <p id="listening-hint" class="hint">The song you're playing now, the last one you played, and when you were last active.</p>
+            <p v-if="listeningError" class="error" role="alert">{{ listeningError }}</p>
           </section>
 
           <section aria-labelledby="along-heading">
@@ -261,8 +262,9 @@
               </label>
             </fieldset>
             <p id="along-hint" class="hint">
-              Listen Along plays your songs on their device as you play them, so people who can't see what you're listening to can't listen along either. Saved on this browser for now.
+              Listen Along plays your songs on their device as you play them, so people who can't see what you're listening to can't listen along either.
             </p>
+            <p v-if="alongError" class="error" role="alert">{{ alongError }}</p>
           </section>
         </div>
 
@@ -929,14 +931,27 @@ async function changeFollowsVisibility(next) {
   }
 }
 
-// Who can see what you're listening to, and who can Listen Along: saved as soon as it's picked
-const listeningPrivacy = ref(readListeningPrivacy(userStore.userData.userId))
+// Who can see what you're listening to, and who can Listen Along: saves as soon as it's picked, and goes back if the
+// save fails
+const listeningPrivacy = ref(readListeningPrivacy(null))
+const listeningError = ref('')
+const alongError = ref('')
 
-function changeListeningPrivacy(change) {
-  listeningPrivacy.value = saveListeningPrivacy(userStore.userData.userId, change)
+async function changeListeningPrivacy(change) {
+  const previous = listeningPrivacy.value
   const [field, audience] = Object.entries(change)[0]
-  const who = audience === 'NO_ONE' ? 'Only you' : audienceLabel(audience)
-  notification.success(field === 'listeningVisibility' ? `${who} can now see what you're listening to.` : `${who} can now Listen Along with you.`)
+  const error = field === 'listeningVisibility' ? listeningError : alongError
+  listeningPrivacy.value = { ...previous, ...change }
+  error.value = ''
+  try {
+    listeningPrivacy.value = await saveListeningPrivacy(change)
+    const who = audience === 'NO_ONE' ? 'Only you' : audienceLabel(audience)
+    notification.success(field === 'listeningVisibility' ? `${who} can now see what you're listening to.` : `${who} can now Listen Along with you.`)
+  } catch (err) {
+    if (err.sessionEnded) return
+    listeningPrivacy.value = previous
+    error.value = "We couldn't save that. Check that the server is running, then try again."
+  }
 }
 
 // The settings endpoint has the saved details, banner and email
@@ -945,6 +960,7 @@ async function loadSettings() {
     const settings = await fetchSettings()
     showDetails(settings.profileDetails)
     followsVisibility.value = readFollowsVisibility(settings)
+    listeningPrivacy.value = readListeningPrivacy(settings)
     currentEmail.value = settings.email
     userStore.updateUser({ bannerUrl: settings.bannerUrl })
   } catch (err) {

@@ -26,6 +26,7 @@ public interface PlayEventRepository extends JpaRepository<PlayEventEntity, Stri
                    CAST(mp.is_public AS INTEGER) AS isPublic, CASE WHEN f.user_id IS NOT NULL THEN 1 ELSE 0 END AS isFavorite,
                    al.public_id AS albumId, al.album_name AS albumName,
                    CAST(mp.uses_album_cover AS INTEGER) AS usesAlbumCover,
+                   mp.disc_number AS discNumber, mp.track_number AS trackNumber,
                    COALESCE(CASE WHEN p.is_public = 1 OR p.owner_id = :userId OR m.status = 'ACCEPTED'
                         THEN p.public_id END, '') AS playlistId, -- '' not NULL: see TagRepository.PIECE_TAGS
                    COALESCE(CASE WHEN p.is_public = 1 OR p.owner_id = :userId OR m.status = 'ACCEPTED'
@@ -77,6 +78,7 @@ public interface PlayEventRepository extends JpaRepository<PlayEventEntity, Stri
                    CAST(mp.is_public AS INTEGER) AS isPublic, CASE WHEN f.user_id IS NOT NULL THEN 1 ELSE 0 END AS isFavorite,
                    al.public_id AS albumId, al.album_name AS albumName,
                    CAST(mp.uses_album_cover AS INTEGER) AS usesAlbumCover,
+                   mp.disc_number AS discNumber, mp.track_number AS trackNumber,
                    COALESCE(CASE WHEN p.is_public = 1 OR p.owner_id = CAST(:viewerId AS varchar) OR m.status = 'ACCEPTED'
                         THEN p.public_id END, '') AS playlistId, -- '' not NULL: see TagRepository.PIECE_TAGS
                    COALESCE(CASE WHEN p.is_public = 1 OR p.owner_id = CAST(:viewerId AS varchar) OR m.status = 'ACCEPTED'
@@ -117,6 +119,8 @@ public interface PlayEventRepository extends JpaRepository<PlayEventEntity, Stri
         String getAlbumId(); // null for a single
         String getAlbumName();
         Integer getUsesAlbumCover(); // 1 or 0
+        Integer getDiscNumber(); // null when unknown
+        Integer getTrackNumber();
         String getUploaderId();
         String getUploaderUsername();
         String getUploaderPfpUrl();
@@ -129,8 +133,8 @@ public interface PlayEventRepository extends JpaRepository<PlayEventEntity, Stri
     }
 
     // The :limit public pieces played most since :since (epoch millis), most plays first, newest piece as the
-    // tie-break. An uploader's plays of their own piece don't count, so nobody can play themselves onto the landing
-    // page. played_at is millis when the app writes it, text in seeded rows, so both are read.
+    // tie-break. Uploaders' plays of their own pieces count. played_at is millis when the app writes it, text in
+    // seeded rows, so both are read.
     @Query(value = """
             SELECT mp.public_id AS musicPieceId, mp.name AS name, mp.cover_url AS coverUrl,
                    a.public_id AS artistId, a.artist_name AS artistName, a.artist_pfp_url AS artistPfpUrl,
@@ -140,7 +144,7 @@ public interface PlayEventRepository extends JpaRepository<PlayEventEntity, Stri
             JOIN music_pieces mp ON mp.music_piece_id = pe.music_piece_id
             JOIN artists a ON a.artist_id = mp.artist_id
             JOIN users u ON u.user_id = mp.uploader_user_id
-            WHERE mp.is_public = 1 AND mp.uploader_user_id <> pe.user_id
+            WHERE mp.is_public = 1
               AND (CASE typeof(pe.played_at) WHEN 'integer' THEN pe.played_at
                    ELSE unixepoch(pe.played_at) * 1000 END) >= :since
             GROUP BY mp.music_piece_id
@@ -159,6 +163,30 @@ public interface PlayEventRepository extends JpaRepository<PlayEventEntity, Stri
         String getUploaderId();
         String getUploaderUsername();
         String getUploaderPfpUrl();
+        Integer getPlayCount();
+    }
+
+    // The :limit artists whose public pieces were played most since :since (epoch millis), most plays first, then by
+    // name. Same counting as findTopPieces.
+    @Query(value = """
+            SELECT a.public_id AS artistId, a.artist_name AS artistName, a.artist_pfp_url AS artistPfpUrl,
+                   COUNT(*) AS playCount
+            FROM play_events pe
+            JOIN music_pieces mp ON mp.music_piece_id = pe.music_piece_id
+            JOIN artists a ON a.artist_id = mp.artist_id
+            WHERE mp.is_public = 1
+              AND (CASE typeof(pe.played_at) WHEN 'integer' THEN pe.played_at
+                   ELSE unixepoch(pe.played_at) * 1000 END) >= :since
+            GROUP BY a.artist_id
+            ORDER BY playCount DESC, a.artist_name COLLATE NOCASE
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<TopArtistRow> findTopArtists(@Param("since") long since, @Param("limit") int limit);
+
+    interface TopArtistRow {
+        String getArtistId();
+        String getArtistName();
+        String getArtistPfpUrl();
         Integer getPlayCount();
     }
 

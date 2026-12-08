@@ -9,6 +9,8 @@ public record UserSettings(
         @Schema(description = "Profile picture URL", example = "https://aux.justinabruinsma.com/pfp/3f2b8c1e-8d4a-4c6e-9a51-2f0d7b9e6c11.webp") String profilePictureUrl,
         @Schema(description = "Banner URL", example = "https://aux.justinabruinsma.com/banner/3f2b8c1e-8d4a-4c6e-9a51-2f0d7b9e6c11.webp") String bannerUrl,
         @Schema(description = "Optional profile fields") ProfileDetails profileDetails,
-        @Schema(description = "Who can open the caller's followers and following lists", example = "EVERYONE") FollowsVisibility followsVisibility
+        @Schema(description = "Who can open the caller's followers and following lists", example = "EVERYONE") FollowsVisibility followsVisibility,
+        @Schema(description = "Who can see what the caller plays", example = "FRIENDS") ListeningAudience listeningVisibility,
+        @Schema(description = "Who can listen along with the caller (never anyone outside `listeningVisibility`)", example = "FRIENDS") ListeningAudience listenAlongAudience
 ) {
 }

@@ -11,6 +11,6 @@ public record TopMusicPiece(
         @Schema(description = "Square WebP cover URL", example = "https://aux.justinabruinsma.com/music-cover/3f2b8c1e-8d4a-4c6e-9a51-2f0d7b9e6c11.webp") String coverUrl,
         @Schema(description = "The artist") ArtistSummary artistSummary,
         @Schema(description = "The user who uploaded the piece") PlaylistOwner uploader,
-        @Schema(description = "Plays counted for the list: the last 7 days, not counting the uploader's own", example = "42") int playCount
+        @Schema(description = "Plays in the requested period, the uploader's own included", example = "42") int playCount
 ) {
 }

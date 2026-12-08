@@ -13,6 +13,7 @@ import com.aux_app.entity.MusicPieceEntity;
 import com.aux_app.error.AuxException;
 import com.aux_app.repository.AlbumRepository;
 import com.aux_app.repository.ArtistRepository;
+import com.aux_app.repository.MusicPieceRepository;
 import com.aux_app.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,8 +27,8 @@ class AlbumServiceTest {
 
     private final AlbumRepository albums = mock(AlbumRepository.class);
     private final AlbumService service = new AlbumService(albums, mock(ArtistRepository.class),
-            mock(UserRepository.class), mock(UploadService.class), mock(TransactionTemplate.class),
-            mock(ApplicationEventPublisher.class));
+            mock(MusicPieceRepository.class), mock(UserRepository.class), mock(UploadService.class),
+            mock(TransactionTemplate.class), mock(ApplicationEventPublisher.class), mock(AlbumCatalogService.class));
 
     private final AlbumEntity first = album("first", "A", "c_first");
     private final AlbumEntity second = album("second", "A", "c_second");

@@ -61,7 +61,8 @@ public interface UserRepository extends JpaRepository<UserEntity, String> {
                 UserProfile.compactCount(first.getFollowersCount()),
                 UserProfile.compactCount(first.getFollowingCount()),
                 UserProfile.compactCount(first.getUploadsCount()),
-                null, null, null); // compatibility: likewise
+                null, null, null, // compatibility: likewise
+                null, null, false, null); // now playing: added by the controller (ListenAlongService)
     }
 
     private static @NonNull List<ProfilePlaylist> formatPlaylists(List<ProfileRow> rows) {
@@ -175,6 +176,8 @@ public interface UserRepository extends JpaRepository<UserEntity, String> {
         String getUserId();
         String getUsername();
         String getProfilePictureUrl();
+        Integer getIsFollowing(); // 1 or 0
+        Integer getFollowsMe();
     }
 
     interface ProfileRow {
@@ -246,14 +249,18 @@ public interface UserRepository extends JpaRepository<UserEntity, String> {
     }
 
     // Search: `pattern` is a LIKE pattern (caller escapes %, _ and \\). Users who haven't finished onboarding are hidden.
+    // `viewerId` is the caller's internal id for isFollowing and followsMe, '' when signed out (matches nobody)
     @Query(value = """
-            SELECT u.public_id AS userId, u.username AS username, u.profile_picture_url AS profilePictureUrl
+            SELECT u.public_id AS userId, u.username AS username, u.profile_picture_url AS profilePictureUrl,
+                   EXISTS (SELECT 1 FROM follows f WHERE f.follower_user_id = :viewerId AND f.following_user_id = u.user_id) AS isFollowing,
+                   EXISTS (SELECT 1 FROM follows f WHERE f.follower_user_id = u.user_id AND f.following_user_id = :viewerId) AS followsMe
             FROM users u
             WHERE u.onboarding_step = 'DONE' AND u.username LIKE :pattern ESCAPE '\\'
             ORDER BY u.username COLLATE NOCASE
             LIMIT :limit OFFSET :offset
             """, nativeQuery = true)
-    List<UserSearchRow> searchUsers(@Param("pattern") String pattern, @Param("limit") int limit, @Param("offset") int offset);
+    List<UserSearchRow> searchUsers(@Param("pattern") String pattern, @Param("viewerId") String viewerId,
+                                    @Param("limit") int limit, @Param("offset") int offset);
 
     @Query(value = """
             SELECT COUNT(*) FROM users u

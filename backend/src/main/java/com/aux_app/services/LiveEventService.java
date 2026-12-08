@@ -8,10 +8,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -59,6 +62,9 @@ import com.aux_app.repository.UserRepository;
 //   PlaylistMembersService.remove                   removed user                -> INVITES, LIBRARY, NOTIFICATIONS
 //   NotificationService.markRead/markAllRead        caller                      -> NOTIFICATIONS (other tabs' badges)
 //   AccountService.deleteAccount                    everyone online             -> every section
+//   ListenAlongService (start, stop, end, the followed user's player)  listener -> LISTEN_ALONG; followed user -> LISTENERS
+// The `friends` event isn't a section: it carries one changed friend, so ListenAlongService sends it with sendEach.
+// Coming online (first stream) and going offline (last stream closed) publish FriendsService.ListeningChanged.
 // "Everyone on the playlist" is PlaylistRepository.findAudience: owner, members (pending too) and savers.
 // Queue: pending holds, per online user, the set of sections waiting to go out, so ten updates to one user's
 // library before the worker gets to it are sent once. It can never hold more than online users x sections, however
@@ -80,7 +86,9 @@ public class LiveEventService {
         LIBRARY("library"),
         UPLOADS("uploads"),
         NOTIFICATIONS("notifications"),
-        MATCHES("matches");
+        MATCHES("matches"),
+        LISTEN_ALONG("listen-along"),
+        LISTENERS("listeners");
 
         public final String eventName;
 
@@ -118,6 +126,9 @@ public class LiveEventService {
     private final NotificationService notifications;
     private final CompatibilityService compatibility;
     private final NowPlayingService nowPlaying;
+    // Lazy: ListenAlongService needs this service too
+    private final ObjectProvider<ListenAlongService> listenAlong;
+    private final ApplicationEventPublisher events;
 
     public LiveEventService(
             PlaylistMembersService playlistMembers,
@@ -127,8 +138,12 @@ public class LiveEventService {
             NotificationService notifications,
             CompatibilityService compatibility,
             NowPlayingService nowPlaying,
+            ObjectProvider<ListenAlongService> listenAlong,
+            ApplicationEventPublisher events,
             @Qualifier("applicationTaskExecutor") TaskExecutor executor
     ) {
+        this.listenAlong = listenAlong;
+        this.events = events;
         this.playlistMembers = playlistMembers;
         this.playbackEvents = playbackEvents;
         this.users = users;
@@ -146,11 +161,16 @@ public class LiveEventService {
         SseEmitter emitter = new SseEmitter(Math.max(millisLeft, 1));
 
         // compute() is atomic per key, so a tab closing at the same moment can't drop this one
+        AtomicBoolean cameOnline = new AtomicBoolean();
         emitters.compute(userId, (id, open) -> {
+            cameOnline.set(open == null);
             Set<SseEmitter> set = open == null ? ConcurrentHashMap.newKeySet() : open;
             set.add(emitter);
             return set;
         });
+        if (cameOnline.get()) {
+            events.publishEvent(new FriendsService.ListeningChanged(userId));
+        }
 
         // Whichever way the stream ends (client left, token expired, write failed), forget it
         emitter.onCompletion(() -> remove(userId, emitter));
@@ -177,6 +197,7 @@ public class LiveEventService {
         Set<SseEmitter> open = emitters.remove(userId);
         nowPlaying.clear(userId);
         if (open == null) return;
+        events.publishEvent(new FriendsService.ListeningChanged(userId));
         for (SseEmitter emitter : open) {
             synchronized (emitter) {
                 emitter.complete();
@@ -205,6 +226,33 @@ public class LiveEventService {
         if (!matchesStale.getAndSet(false)) return;
         compatibility.refresh();
         enqueue(null, Set.of(Section.MATCHES));
+    }
+
+    // Re-sends sections to users, for services that change in-memory state rather than publish an Update after a write
+    public void refresh(Set<String> userIds, Set<Section> sections) {
+        enqueue(userIds, sections);
+    }
+
+    // Sends each online user in userIds an event built for them, off the caller's thread. A null payload sends nothing.
+    // ponytail: not queued per user like sections, so two quick sends to one user can arrive out of order; each
+    // payload is built when it's sent, so the later one is still the fresher
+    public void sendEach(Set<String> userIds, String eventName, Function<String, Object> payloadFor) {
+        for (String userId : userIds) {
+            if (!emitters.containsKey(userId)) continue;
+            executor.execute(() -> {
+                try {
+                    Object payload = payloadFor.apply(userId);
+                    Set<SseEmitter> open = emitters.get(userId);
+                    if (payload == null || open == null) return;
+                    SseEmitter.SseEventBuilder event = SseEmitter.event().name(eventName).data(payload);
+                    for (SseEmitter emitter : open) {
+                        send(userId, emitter, event);
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("{} event for user {} failed", eventName, userId, e);
+                }
+            });
+        }
     }
 
     // userIds null means everyone with an open stream
@@ -271,6 +319,8 @@ public class LiveEventService {
             case UPLOADS -> UploadedMusicPiecesResponse.of(musicPieces.findUploads(userId));
             case NOTIFICATIONS -> notifications.page(userId, null);
             case MATCHES -> compatibility.matches(userId);
+            case LISTEN_ALONG -> listenAlong.getObject().state(userId);
+            case LISTENERS -> listenAlong.getObject().listeners(userId);
         };
     }
 
@@ -293,9 +343,14 @@ public class LiveEventService {
     }
 
     private void remove(String userId, SseEmitter emitter) {
+        AtomicBoolean wentOffline = new AtomicBoolean();
         emitters.computeIfPresent(userId, (id, open) -> {
             open.remove(emitter);
+            wentOffline.set(open.isEmpty());
             return open.isEmpty() ? null : open;
         });
+        if (wentOffline.get()) {
+            events.publishEvent(new FriendsService.ListeningChanged(userId));
+        }
     }
 }

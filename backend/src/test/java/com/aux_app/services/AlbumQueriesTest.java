@@ -115,6 +115,28 @@ class AlbumQueriesTest {
     }
 
     @Test
+    void albumPiecesFollowTheTracklistThenPlays() throws Exception {
+        try (Connection db = DriverManager.getConnection(url)) {
+            exec(db, "UPDATE music_pieces SET disc_number = 2, track_number = 1 WHERE music_piece_id = 'hit'");
+            exec(db, "UPDATE music_pieces SET disc_number = 1, track_number = 5 WHERE music_piece_id = 'priv'");
+        }
+        // Disc 1 before disc 2; 'own' has no number, so it comes last despite being most played
+        assertEquals(List.of("priv", "hit", "own"), albumPieces("up"));
+    }
+
+    @Test
+    void detachClearsTrackNumbersAndDeleteDropsTheTracklist() throws Exception {
+        try (Connection db = DriverManager.getConnection(url)) {
+            exec(db, "UPDATE music_pieces SET disc_number = 1, track_number = 1 WHERE music_piece_id = 'hit'");
+            exec(db, "INSERT INTO album_catalog_tracks (album_id, disc_number, track_number, title) VALUES ('full', 1, 1, 'hit')");
+            exec(db, modifying("detachPieces").replace(":albumId", "'full'"));
+            exec(db, "DELETE FROM albums WHERE album_id = 'full'");
+            assertEquals(null, one(db, "SELECT track_number FROM music_pieces WHERE music_piece_id = 'hit'"));
+            assertEquals("0", one(db, "SELECT COUNT(*) FROM album_catalog_tracks"));
+        }
+    }
+
+    @Test
     void albumNamesAreUniquePerArtistIgnoringCase() throws Exception {
         try (Connection db = DriverManager.getConnection(url)) {
             assertThrows(SQLException.class, () -> exec(db,

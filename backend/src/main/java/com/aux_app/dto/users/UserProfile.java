@@ -8,6 +8,7 @@ import com.aux_app.dto.playlist.ProfilePlaylist;
 
 import java.math.RoundingMode;
 import java.text.NumberFormat;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 
@@ -31,7 +32,11 @@ public record UserProfile(
         @Schema(description = "Uploads the caller can see (public ones, plus private ones on the caller's own profile): exact up to 999, then rounded down (1.2K, 15.8K, 3.4M)", example = "5") String uploadsCount,
         @Schema(description = "The caller's compatibility with this user, 0-100 (levels as in `CompatibilityMatch`). Null when signed out, on the caller's own profile, or when either of them has no plays or favorites yet; 0 when they share nothing", example = "87") Integer compatibility,
         @Schema(description = "Up to 3 artists both listen to, the one both play most first. Null when `compatibility` is") List<ArtistSummary> sharedArtists,
-        @Schema(description = "Up to 3 curated tags both listen to, strongest first. Null when `compatibility` is", example = "[\"r&b\", \"chill\"]") List<String> sharedTags
+        @Schema(description = "Up to 3 curated tags both listen to, strongest first. Null when `compatibility` is", example = "[\"r&b\", \"chill\"]") List<String> sharedTags,
+        @Schema(description = "Public id of the user", example = "u_41x9Rb") String userId,
+        @Schema(description = "The public piece their player says is playing now, as on `Friend`; null when they're offline, paused, playing a private piece, or their `listeningVisibility` leaves the caller out", nullable = true) FriendListen nowPlaying,
+        @Schema(description = "Whether the caller may listen along with them (`PUT /api/users/me/listen-along`); false on the caller's own profile and when signed out", example = "true") boolean canListenAlong,
+        @Schema(description = "The server's clock when this was sent. The position is `serverTime` minus `nowPlaying.at`", example = "2026-11-29T18:04:31.412Z") Instant serverTime
 ) {
     // The listening sections and compatibility, which ProfileListeningService loads and caches. A null match leaves
     // compatibility, sharedArtists and sharedTags null
@@ -43,7 +48,16 @@ public record UserProfile(
                 followersCount, followingCount, uploadsCount,
                 match == null ? null : match.compatibility(),
                 match == null ? null : match.sharedArtists(),
-                match == null ? null : match.sharedTags());
+                match == null ? null : match.sharedTags(),
+                userId, nowPlaying, canListenAlong, serverTime);
+    }
+
+    // What the user is playing and whether the caller can listen along, which ListenAlongService works out
+    public UserProfile withNowPlaying(String userId, FriendListen nowPlaying, boolean canListenAlong, Instant serverTime) {
+        return new UserProfile(username, pfpUrl, bannerUrl, profileDetails, playlists,
+                recentPlays, topArtists, topAlbums, favoriteArtists, isMe, isFollowing, followingMe, canViewFollows,
+                followersCount, followingCount, uploadsCount, compatibility, sharedArtists, sharedTags,
+                userId, nowPlaying, canListenAlong, serverTime);
     }
 
     public static String compactCount(int count) {

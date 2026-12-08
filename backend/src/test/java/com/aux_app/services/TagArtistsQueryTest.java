@@ -33,8 +33,8 @@ class TagArtistsQueryTest {
                     + "('C', 'C', 'a_C'), ('D', 'D', 'a_D'), ('E', 'E', 'a_E')");
             exec(db, "INSERT INTO tags (tag_id, tag) VALUES ('t1', 'one test'), ('t2', 'two test'), ('t3', 'empty test')");
             // since = 1000. In 'one test': B has 2 recent plays (one as seeded text) across two pieces; A has 1 plus
-            // 3 before the window; C has none but the newest piece; D only has plays by its uploader and an older
-            // piece; E's only piece is private. 'two test' has A alone.
+            // 3 before the window; C has none but the newest piece; D has 2 by its uploader (they count) and a newer
+            // piece than B's, so it wins the tie; E's only piece is private. 'two test' has A alone.
             exec(db, "INSERT INTO music_pieces (music_piece_id, uploader_user_id, artist_id, mp3_file_url, is_public, public_id, name, created_at) VALUES "
                     + "('a1', 'up', 'A', 'x', 1, 'm_a1', 'a1', 1), ('b1', 'up', 'B', 'x', 1, 'm_b1', 'b1', 2), "
                     + "('b2', 'up', 'B', 'x', 1, 'm_b2', 'b2', 3), ('c1', 'up', 'C', 'x', 1, 'm_c1', 'c1', 9), "
@@ -46,9 +46,9 @@ class TagArtistsQueryTest {
                     + "('p4', 'fan', 'a1', 1, 60), ('p5', 'fan', 'a1', 2, 60), ('p6', 'fan', 'a1', 3, 60), "
                     + "('p7', 'up', 'd1', 2000, 60), ('p8', 'up', 'd1', 2000, 60), ('p9', 'fan', 'e1', 2000, 60)");
 
-            assertEquals(List.of("one test:a_B", "one test:a_A", "one test:a_C", "one test:a_D", "two test:a_A"),
+            assertEquals(List.of("one test:a_D", "one test:a_B", "one test:a_A", "one test:a_C", "two test:a_A"),
                     rows(db, "'one test', 'two test', 'empty test'", 10));
-            assertEquals(List.of("one test:a_B", "one test:a_A", "two test:a_A"), rows(db, "'one test', 'two test'", 2));
+            assertEquals(List.of("one test:a_D", "one test:a_B", "two test:a_A"), rows(db, "'one test', 'two test'", 2));
         }
     }
 

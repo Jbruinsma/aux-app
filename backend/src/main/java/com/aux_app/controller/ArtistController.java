@@ -4,6 +4,7 @@ import com.aux_app.auth.CurrentUser;
 import com.aux_app.auth.OptionalCurrentUser;
 import com.aux_app.dto.artist.ArtistCreationDetails;
 import com.aux_app.dto.artist.ArtistDetails;
+import com.aux_app.dto.artist.ArtistPage;
 import com.aux_app.dto.artist.ArtistSummary;
 import com.aux_app.dto.music_piece.MusicPiecePage;
 import com.aux_app.dto.users.BannerUpdate;
@@ -30,6 +31,8 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -39,6 +42,7 @@ import java.util.UUID;
 public class ArtistController {
 
     private static final int PIECE_PAGE_SIZE = 50;
+    private static final int ARTIST_PAGE_SIZE = 50;
 
     private final UserRepository users;
     private final ArtistRepository artists;
@@ -84,6 +88,34 @@ public class ArtistController {
         return this.artists.findTop20ByArtistNameContainingIgnoreCaseOrderByArtistName(query).stream()
                 .map(ArtistController::toSummary)
                 .toList();
+    }
+
+    @GetMapping("/all")
+    @Operation(
+            summary = "List every artist",
+            description = """
+                    Public. Every artist, sorted by name (case-insensitive), in pages of 50: send `nextCursor` back as
+                    `cursor` for the next page. Use `GET /api/artists?q=` to search.
+                    """)
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "400", description = "Bad cursor (code INVALID_FIELD)")
+    public ArtistPage getAllArtists(
+            @Parameter(description = "`nextCursor` from the previous page") @RequestParam(required = false) String cursor
+    ) {
+        String after = "";
+        if (cursor != null) {
+            try {
+                after = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException e) {
+                throw new AuxException(HttpStatus.BAD_REQUEST, "INVALID_FIELD", "Invalid cursor", "cursor");
+            }
+        }
+        List<ArtistEntity> rows = this.artists.findPageAfter(after, ARTIST_PAGE_SIZE + 1);
+        boolean more = rows.size() > ARTIST_PAGE_SIZE;
+        List<ArtistEntity> page = more ? rows.subList(0, ARTIST_PAGE_SIZE) : rows;
+        String next = more ? Base64.getUrlEncoder().withoutPadding().encodeToString(
+                page.getLast().getArtistName().getBytes(StandardCharsets.UTF_8)) : null;
+        return new ArtistPage(page.stream().map(ArtistController::toSummary).toList(), next);
     }
 
     @PostMapping

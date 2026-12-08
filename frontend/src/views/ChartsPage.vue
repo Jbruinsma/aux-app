@@ -11,9 +11,7 @@
           <div class="period">
             <label class="period-label" for="chart-period">Time Frame</label>
             <select id="chart-period" v-model="period" class="select">
-              <option v-for="item in CHART_PERIODS" :key="item.id" :value="item.id" :disabled="!periodAvailable(item.id)">
-                {{ item.label }}{{ periodAvailable(item.id) ? '' : ' (coming soon)' }}
-              </option>
+              <option v-for="item in CHART_PERIODS" :key="item.id" :value="item.id">{{ item.label }}</option>
             </select>
           </div>
         </div>
@@ -62,24 +60,24 @@
               </template>
             </div>
 
-            <div v-if="top.loading || artists.length" class="chart">
+            <div v-if="topArtists.loading || topArtists.items.length" class="chart">
               <div class="section-head">
                 <div>
                   <h2 id="artists-heading">Top Artists</h2>
                 </div>
               </div>
-              <EmptyState v-if="top.loading" tone="loading" icon="mic" title="Loading the top artists…" />
+              <EmptyState v-if="topArtists.loading" tone="loading" icon="mic" title="Loading the top artists…" />
               <template v-else>
                 <ChartFeature
-                  :image="artists[0].artistPfpUrl ?? ''"
-                  :title="artists[0].artistName"
-                  :to="{ name: 'Artist', params: { artistId: artists[0].artistId } }"
-                  :count="artists[0].playCount"
+                  :image="topArtists.items[0].artistPfpUrl ?? ''"
+                  :title="topArtists.items[0].artistName"
+                  :to="{ name: 'Artist', params: { artistId: topArtists.items[0].artistId } }"
+                  :count="topArtists.items[0].playCount"
                   round
                 />
-                <template v-if="artists.length > 1">
+                <template v-if="topArtists.items.length > 1">
                   <p class="col-head">Plays</p>
-                  <ArtistRank :artists="artists.slice(1)" label="Top artists, second place onwards" :start="2" />
+                  <ArtistRank :artists="topArtists.items.slice(1)" label="Top artists, second place onwards" :start="2" />
                 </template>
               </template>
             </div>
@@ -214,13 +212,13 @@ import EmptyState from '@/components/EmptyState.vue'
 import TrackRows from '@/components/TrackRows.vue'
 import { useMusicStore } from '@/stores/music.js'
 import { useUserStore } from '@/stores/user.js'
-import { CHART_PERIODS, DEFAULT_PERIOD, artistChart, fetchChartSongs, fetchTopAlbums, periodAvailable } from '@/utils/charts.js'
+import { CHART_PERIODS, DEFAULT_PERIOD, fetchChartArtists, fetchChartSongs, fetchTopAlbums } from '@/utils/charts.js'
 import { fetchTagOverview, fetchTagPieces, fetchTopTags, tagLabel } from '@/utils/explore.js'
 import { STREAM_RETRY, useStreamRow } from '@/utils/streamRow.js'
 
-// Every chart here is real data from the backend; nothing is mocked. The top tracks come from GET /api/core/top (the
-// backend works them out every 5 minutes) for the picked time frame, genres from the tag endpoints (30 days), and the
-// "Your" charts from the account
+// Every chart here is real data from the backend; nothing is mocked. The top tracks and artists come from
+// GET /api/core/top and /api/core/top-artists (the backend works them out every 5 minutes) for the picked time frame,
+// genres from the tag endpoints (30 days), and the "Your" charts from the account
 const GENRE_COUNT = 12
 const GENRE_SONGS = 10
 const MY_ARTISTS_COLLAPSED = 5
@@ -239,15 +237,20 @@ async function load(state, fetcher, what, shape = (items) => items) {
   }
 }
 
-// Top tracks and artists for the picked time frame
+// Top tracks and artists for the picked time frame. A failed artist chart just hides its column
 const top = reactive({ items: [], loading: true, error: '' })
-const artists = computed(() => artistChart(top.items))
+const topArtists = reactive({ items: [], loading: true })
 const period = ref(DEFAULT_PERIOD)
 let topRequest = 0
 
 async function loadTop() {
   const id = ++topRequest
   Object.assign(top, { items: [], loading: true, error: '' })
+  Object.assign(topArtists, { items: [], loading: true })
+  fetchChartArtists(period.value)
+    .then((items) => { if (id === topRequest) topArtists.items = items })
+    .catch(() => {})
+    .finally(() => { if (id === topRequest) topArtists.loading = false })
   try {
     const items = (await fetchChartSongs(period.value)) ?? []
     if (id === topRequest) top.items = items

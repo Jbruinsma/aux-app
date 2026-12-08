@@ -38,7 +38,7 @@
 
         <template v-else>
           <ol class="friends" aria-label="Your friends">
-            <li v-for="friend in rows" :key="friend.userId" class="fr" :class="{ along: isAlong(friend) }">
+            <li v-for="friend in list.items" :key="friend.userId" class="fr" :class="{ along: isAlong(friend) }">
               <router-link class="av-wrap" :to="profileRoute(friend)" tabindex="-1" aria-hidden="true">
                 <img v-if="friend.pfpUrl" class="av" :src="resolveCoverURL(friend.pfpUrl)" alt="" loading="lazy" />
                 <span v-else class="av">{{ initial(friend) }}</span>
@@ -77,12 +77,12 @@
                 <div v-else-if="along.isListeningToYou(friend)" class="act">
                   <span class="badge">Listening Along with You</span>
                 </div>
-                <div v-else-if="friend.nowPlaying" class="act">
+                <div v-else-if="friend.nowPlaying && friend.canListenAlong" class="act">
                   <button
                     type="button"
                     class="btn secondary small"
                     :aria-label="`Listen Along with ${friend.username}`"
-                    @click="along.start(friend, list.offset)"
+                    @click="along.start(friend)"
                   >Listen Along</button>
                 </div>
               </div>
@@ -100,28 +100,35 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FindPeople from '@/components/FindPeople.vue'
 import { resolveCoverURL } from '@/utils/display.js'
-import { FRIENDS_PAGE, REFRESH_MS, clockOffset, fetchFriends, fetchFriendsUpTo, friendStatus, lastActiveAt, noteListening, playedAway, uniqueFriends } from '@/utils/friends.js'
+import { FRIENDS_PAGE, fetchFriends, fetchFriendsUpTo, friendStatus, lastActiveAt, playedAway, sortFriends, uniqueFriends } from '@/utils/friends.js'
+import { useEventsStore } from '@/stores/events.js'
 import { useListenAlongStore } from '@/stores/listenAlong.js'
 import { useMusicStore } from '@/stores/music.js'
 
 // /friends: people you follow who follow you back (GET /api/users/me/friends), online ones first, then by their latest
 // listen. Each row shows what they're playing now, or else the last song they played; the cover plays it. Listen Along
-// follows a friend who's listening (stores/listenAlong.js). There's no friends event on the stream, so the list is
-// asked for again every few seconds while the page is visible (REFRESH_MS), so a friend starting a song shows up without a reload, and right away on coming back to the tab
+// follows a friend who's listening (stores/listenAlong.js). The `friends` event replaces a friend's row as it changes;
+// the whole list is read again on coming back to the tab
+const NOW_TICK_MS = 30_000
 const musicStore = useMusicStore()
+const events = useEventsStore()
 const along = useListenAlongStore()
 
-const list = reactive({ items: [], total: 0, offset: 0, loading: true, loadingMore: false, error: '' })
+const list = reactive({ items: [], total: 0, loading: true, loadingMore: false, error: '' })
 const now = ref(Date.now())
 
-// The followed friend is checked more often than the list, so their row shows that
-const rows = computed(() => list.items.map((friend) => (along.friend?.userId === friend.userId ? along.friend : friend)))
+// A friend who isn't loaded (further down the list) shows up when the list is read again
+watch(() => events.friendChange, (changed) => {
+  if (!changed || !list.items.some((friend) => friend.userId === changed.userId)) return
+  list.items = sortFriends(list.items.map((friend) => (friend.userId === changed.userId ? changed : friend)))
+  now.value = Date.now()
+})
 const countText = computed(() => {
   if (list.loading && !list.items.length) return 'Loading your friends…'
   if (!list.total) return 'People you follow who follow you back.'
@@ -129,18 +136,14 @@ const countText = computed(() => {
 })
 
 let loadId = 0
-let inFlight = false
 async function load(count = Math.max(FRIENDS_PAGE, list.items.length)) {
   const id = ++loadId
   list.loading = true
-  inFlight = true
   try {
     const response = await fetchFriendsUpTo(count)
     if (id !== loadId) return
-    noteListening(response.friends)
     list.items = response.friends
     list.total = response.totalResults
-    list.offset = clockOffset(response)
     list.error = ''
     now.value = Date.now()
   } catch (err) {
@@ -148,7 +151,6 @@ async function load(count = Math.max(FRIENDS_PAGE, list.items.length)) {
     // A failed refresh keeps the list it had
     if (!list.items.length) list.error = "We couldn't load your friends"
   } finally {
-    inFlight = false
     if (id === loadId) list.loading = false
   }
 }
@@ -201,10 +203,7 @@ function onVisibility() {
 
 onMounted(() => {
   load()
-  timer = setInterval(() => {
-    // A slow answer isn't cut off by the next check
-    if (document.visibilityState === 'visible' && !inFlight) load()
-  }, REFRESH_MS)
+  timer = setInterval(() => { now.value = Date.now() }, NOW_TICK_MS)
   document.addEventListener('visibilitychange', onVisibility)
 })
 

@@ -617,7 +617,7 @@ public class YoutubeImportService {
         }
     }
 
-    // Only a suggestion for the piece's name (the create form masks profanity and checks length itself)
+    // Only a suggestion for the piece's name (the create form checks length itself)
     private static String cleanTitle(String title) {
         String clean = title.replaceAll("[\\p{Cntrl}\\s]+", " ").strip();
         return clean.length() > 200 ? clean.substring(0, 200).strip() : clean;

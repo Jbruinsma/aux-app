@@ -1,30 +1,26 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { fetchAPI } from '@/utils/api.js'
-import { artistChart, fetchTopAlbums, playsLabel } from './charts.js'
+import { fetchChartArtists, fetchChartSongs, fetchTopAlbums, playsLabel } from './charts.js'
 
 vi.mock('@/utils/api.js', () => ({ fetchAPI: vi.fn() }))
 
-const piece = (id, artistId, playCount) => ({
-  musicPieceId: id,
-  name: id,
-  playCount,
-  artistSummary: artistId ? { artistId, artistName: `Artist ${artistId}`, artistPfpUrl: null } : null,
-})
-
 beforeEach(() => fetchAPI.mockReset())
 
-it('adds up an artist\'s songs and ranks artists by plays', () => {
-  const chart = artistChart([piece('m1', 'a', 40), piece('m2', 'b', 30), piece('m3', 'b', 20), piece('m4', 'c', 5)])
-  expect(chart.map((a) => [a.artistId, a.playCount, a.songCount])).toEqual([['b', 50, 2], ['a', 40, 1], ['c', 5, 1]])
+it('asks for the picked time frame', async () => {
+  fetchAPI.mockResolvedValue([])
+  await fetchChartSongs('90d')
+  expect(fetchAPI).toHaveBeenCalledWith('/api/core/top?period=90d', { notifyOnError: false })
 })
 
-it('keeps the order songs came in when plays tie, and skips songs with no artist', () => {
-  const chart = artistChart([piece('m1', 'a', 10), piece('m2', null, 99), piece('m3', 'b', 10)])
-  expect(chart.map((a) => a.artistId)).toEqual(['a', 'b'])
+it('flattens the top artists for ArtistRank', async () => {
+  fetchAPI.mockResolvedValue([{ artistSummary: { artistId: 'a1', artistName: 'A', artistPfpUrl: null }, playCount: 12 }])
+  expect(await fetchChartArtists('30d')).toEqual([{ artistId: 'a1', artistName: 'A', artistPfpUrl: null, playCount: 12 }])
+  expect(fetchAPI).toHaveBeenCalledWith('/api/core/top-artists?period=30d', { notifyOnError: false })
 })
 
-it('is empty when nothing was played', () => {
-  expect(artistChart([])).toEqual([])
+it('treats an empty top artists response as none', async () => {
+  fetchAPI.mockResolvedValue(undefined)
+  expect(await fetchChartArtists()).toEqual([])
 })
 
 it('says plays in the singular for one', () => {

@@ -17,6 +17,14 @@ public interface ArtistRepository extends JpaRepository<ArtistEntity, String> {
 
     List<ArtistEntity> findTop20ByArtistNameContainingIgnoreCaseOrderByArtistName(String query);
 
+    // Every artist named after :after (case-insensitive; '' for the first page), by name. Names are unique
+    // case-insensitively (uq_artists_name_nocase), so the last name on a page is a stable cursor.
+    @Query(value = """
+            SELECT * FROM artists WHERE artist_name > :after COLLATE NOCASE
+            ORDER BY artist_name COLLATE NOCASE LIMIT :limit
+            """, nativeQuery = true)
+    List<ArtistEntity> findPageAfter(@Param("after") String after, @Param("limit") int limit);
+
     // Newest favorite first
     @Query("""
             select a from ArtistEntity a, UserFavoriteArtistEntity f

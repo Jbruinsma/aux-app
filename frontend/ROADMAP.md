@@ -11,35 +11,20 @@ ______________________________________________________
 
 ## P1: Do next
 
-### 31. Browse every artist
-
-**Files:** `src/views/ExplorePage.vue`, `src/components/ArtistGrid.vue`, `src/utils/artist.js`
-**API:** `GET /api/artists?q=` (the search); listing every artist needs "Every artist, paged"
-
-- [ ] List every artist on Explore's Artists tab when nothing is typed: show a paged `ArtistGrid` there and turn off
-      `ARTIST_DIRECTORY_MOCKED` in `src/utils/artist.js` once `GET /api/artists/all` is in the docs.
-
 ### 34. Friends page: Listen Along
 
-The Friends page is built (`src/views/FriendsPage.vue`). Listen Along works by checking the friends list every 3
-seconds (`src/stores/listenAlong.js`); the backend parts below make it instant and let people turn it off.
+The Friends page, profiles and the player follow the backend's `listen-along`, `listeners` and `friends` events
+(`src/stores/listenAlong.js`).
 
-**Files:** `src/stores/listenAlong.js`, `src/views/FriendsPage.vue`, `src/utils/friends.js`, `src/views/Settings.vue`,
-`src/components/BottomPlayer.vue`
-**API:** "Listening along" in `../backend/BACKEND_REQUESTS.md`
+**Files:** `src/components/BottomPlayer.vue`, `src/stores/listenAlong.js`, `src/views/FriendsPage.vue`,
+`src/views/PublicProfile.vue`
+**API:** `PUT`/`DELETE /api/users/me/listen-along`, the `listen-along`, `listeners` and `friends` events
 
-- [ ] Check it with two real accounts: a friend's song shows as Listening Now and clears when they pause, and Listen
-      Along follows them to a new song.
-- [ ] Once the backend sends a `friends` event, drop the Friends page's 5 second polling (`REFRESH_MS` in
-      `src/utils/friends.js`).
-- [ ] Once the backend has them: `PUT`/`DELETE /api/users/me/listen-along` and the `listen-along` event instead of
-      checking, hide the button when `canListenAlong` is false, and show the `listeners` event in the player. (The
-      Friends page and profiles already read `listeners`; `serverTime` is used as soon as it's sent.)
-- [ ] Once the backend has `listeningVisibility` and `listenAlongAudience`: swap `src/utils/listeningPrivacy.js` (now
-      saved on this browser) for `GET /api/users/settings` and `PUT /api/users/me/listening-privacy`.
-- [ ] Once the profile carries `nowPlaying` and `canListenAlong`, check Listen Along from a profile with a stranger's
-      account, and that it stops when they pause or turn it off. Once search results carry `isFollowing`, drop the
-      "everyone starts as Follow" note in `FindPeople.vue`.
+- [ ] Check it with two real accounts: a friend's song shows as Listening Now and clears when they pause, Listen Along
+      follows them to a new song, and it ends with a notice when they turn it off in Settings.
+- [ ] Check Listen Along from a profile with a stranger's account set to `EVERYONE`.
+- [ ] Show who's listening along with you (the `listeners` event) in the player. No mock yet: check the style guide and
+      ask before designing it.
 
 ### 38. Albums
 
@@ -66,43 +51,25 @@ deleting the album leaves the song with the same cover.
 
 ### 39. Album track order
 
-Album songs play in their tracklist order, with "Disc 1" / "Disc 2" dividers. For now each album is looked up in
-Apple's public catalog from the viewer's browser; Apple's editions don't always match Spotify's (its "good kid,
-m.A.A.d city" deluxe is one disc).
+Album songs play in track order, with "Disc 1" / "Disc 2" dividers (`arrangeAlbum` in `src/utils/albumOrder.js`). The
+backend fills in track numbers from the MP3's tags or Apple's catalog.
 
-**Files:** `src/utils/albumOrder.js`, `src/views/ArtistPage.vue`, `src/components/AlbumDialog.vue`
-**API:** `discNumber` and `trackNumber` on `MusicPieceOverview`, `PUT /api/albums/{albumId}/track-order` ("Album track
-order")
+**Files:** `src/components/AlbumDialog.vue`, `src/components/EditPieceDialog.vue`, `src/views/UploadMusic.vue`
+**API:** `PUT /api/albums/{albumId}/track-order`; `trackNumber` and `discNumber` on upload and
+`PUT /api/music-pieces/{musicPieceId}`
 
-- [ ] Once pieces carry `trackNumber`, check albums sort by it, then delete the catalog lookup
-      (`fetchAlbumTracklist` and `ALBUM_ORDER_FROM_CATALOG`) and keep `arrangeAlbum`.
 - [ ] Album Edit dialog: drag the songs into order with `PUT /api/albums/{albumId}/track-order`.
-
-### 41. Chart time frames
-
-The Charts page has the time-frame dropdown (up to a year); only "Last 7 Days" works until the backend takes a `period`.
-
-**Files:** `src/utils/charts.js`, `src/views/ChartsPage.vue`
-**API:** "Chart time frames, and uploaders' own plays" in `../backend/BACKEND_REQUESTS.md`
-
-- [ ] Once `period` is in the docs, set `CHART_PERIODS_LIVE` to true and check each time frame loads.
-- [ ] Once `GET /api/core/top-artists` is in the docs, use it for Top artists instead of adding up the top songs
-      (`artistChart` in `src/utils/charts.js`), then delete `artistChart`.
+- [ ] Upload and Edit Song: track and disc number fields for a song on an album, for albums Apple doesn't have.
 
 ## P2: Later
 
-### 16. Autoplay (not decided)
+### 16. Autoplay
 
-- [ ] Decide whether to play recommended music when the queue ends with repeat `OFF`, like Apple Music's infinity
-      button. The backend has nothing for it yet. Options are in `../backend/BACKEND_REQUESTS.md` (Open questions).
+When the queue ends with repeat `OFF`, keep playing songs like the last one, like Apple Music's infinity button. Decided
+2026-12-07: use `GET /api/music-pieces/{musicPieceId}/discover` seeded with the last song played (it already leaves out
+songs played in the last 7 days, your uploads and your favorites); no new endpoint.
 
-## Blocked: waiting on the backend
+**Files:** `src/stores/music.js`, `src/components/BottomPlayer.vue`, `src/utils/discover.js`
 
-Don't start these until the endpoint is in the OpenAPI docs.
-
-- **Task 31:** a paged list of every artist.
-- **Task 34:** `serverTime`, the listen-along endpoints and events (including `listeners`, which the Friends page and profiles already read), `lastActiveAt` on friends, listening privacy, `nowPlaying` on profiles, and `isFollowing` on user search results.
-- **Task 41:** `period` on `GET /api/core/top`, uploaders' own plays counted, and `GET /api/core/top-artists`.
-- **Task 39:** `discNumber`/`trackNumber` and the track order endpoint.
-
-All are in `../backend/BACKEND_REQUESTS.md`.
+- [ ] Queue the Discover songs when the last song ends with repeat `OFF`. Check the style guide and ask before adding
+      a control to turn it off.

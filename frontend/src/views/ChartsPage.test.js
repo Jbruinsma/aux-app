@@ -31,6 +31,7 @@ function backend(answers) {
 
 const EMPTY = {
   '/api/core/top': [],
+  '/api/core/top-artists': [],
   '/api/tags': [],
   '/api/tags/overview': [],
   '/api/albums/top/me': { albums: [] },
@@ -94,8 +95,10 @@ it('plays from the feature, a row or Play all, with the right song in the queue'
   expect(playPieces).toHaveBeenLastCalledWith(pieces, 0)
 })
 
-it('adds each artist\'s songs up into the top artists, with first place featured', async () => {
-  backend({ ...EMPTY, '/api/core/top': [topPiece(1, 1, 40), topPiece(2, 2, 30), topPiece(3, 2, 20)] })
+it('features the top artist and ranks the rest', async () => {
+  backend({ ...EMPTY, '/api/core/top': [topPiece(1, 1, 40)], '/api/core/top-artists': [
+    { artistSummary: artist(2), playCount: 50 }, { artistSummary: artist(1), playCount: 40 },
+  ] })
   await render()
   expect(topArtists().get('.feature .ti').text()).toBe('Artist 2')
   expect(topArtists().get('.feature .num').text()).toContain('50')
@@ -112,15 +115,19 @@ it('has no rows under first place when only one song was played', async () => {
   expect(tracks().find('.col-head').exists()).toBe(false)
 })
 
-it('offers time frames up to a year, with only the last 7 days available until the backend has the rest', async () => {
+it('offers time frames up to a year and reloads both charts for the one picked', async () => {
   backend({ ...EMPTY, '/api/core/top': [topPiece(1)] })
   await render()
   const options = wrapper.findAll('#chart-period option')
   expect(options.map((o) => o.element.value)).toEqual(['7d', '30d', '90d', '180d', '365d'])
-  expect(options.map((o) => o.element.disabled)).toEqual([false, true, true, true, true])
-  expect(options[4].text()).toContain('Last Year')
-  expect(options[1].text()).toContain('coming soon')
-  expect(fetchAPI.mock.calls.filter(([url]) => url.includes('/api/core/top')).map(([url]) => url)).toEqual(['/api/core/top'])
+  expect(options.some((o) => o.element.disabled)).toBe(false)
+  expect(options[4].text()).toBe('Last Year')
+  await wrapper.get('#chart-period').setValue('365d')
+  await flushPromises()
+  expect(fetchAPI.mock.calls.filter(([url]) => url.includes('/api/core/top')).map(([url]) => url)).toEqual([
+    '/api/core/top-artists?period=7d', '/api/core/top?period=7d',
+    '/api/core/top-artists?period=365d', '/api/core/top?period=365d',
+  ])
 })
 
 it('says nothing was played yet, and leaves the artists out', async () => {

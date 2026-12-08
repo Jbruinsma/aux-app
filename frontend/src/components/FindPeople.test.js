@@ -63,6 +63,13 @@ it('starts from what the search says about following, and shows friends as frien
   expect(rows[1].get('.state').text()).toBe('Friends')
 })
 
+it('offers Follow back to someone who follows you, and shows both-ways follows as friends', async () => {
+  await search('k', [person('kai', { followsMe: true }), person('kat', { isFollowing: true, followsMe: true })])
+  const rows = wrapper.findAll('.result')
+  expect(rows[0].get('button').text()).toBe('Follow back')
+  expect(rows[1].get('.state').text()).toBe('Friends')
+})
+
 it('says so when nobody matches, when the search fails and when a follow fails', async () => {
   await search('zzz', [])
   expect(wrapper.get('.hint').text()).toBe('No one matches “zzz”.')

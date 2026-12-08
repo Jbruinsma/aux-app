@@ -4,18 +4,22 @@ import com.aux_app.dto.music_piece.MusicPieceOverview;
 import com.aux_app.dto.users.Friend;
 import com.aux_app.dto.users.FriendListen;
 import com.aux_app.dto.users.FriendsResponse;
+import com.aux_app.dto.users.ListeningAudience;
 import com.aux_app.entity.MusicPieceEntity;
 import com.aux_app.entity.UserEntity;
 import com.aux_app.repository.FollowRepository;
 import com.aux_app.repository.MusicPieceRepository;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -32,64 +36,102 @@ public class FriendsService {
             .thenComparing(FriendsService::latestListen, Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparing(Friend::username, String.CASE_INSENSITIVE_ORDER);
 
+    // Published when what friends see of a user changes: their player reported, a play was counted, they came
+    // online or went offline, or they changed their listening privacy. ListenAlongService sends the `friends` and
+    // `listen-along` events for it
+    public record ListeningChanged(String userId) {}
+
     private final FollowRepository follows;
     private final MusicPieceRepository musicPieces;
     private final LiveEventService liveEvents;
     private final NowPlayingService nowPlaying;
+    private final ApplicationEventPublisher events;
 
     public FriendsService(FollowRepository follows, MusicPieceRepository musicPieces, LiveEventService liveEvents,
-                          NowPlayingService nowPlaying) {
+                          NowPlayingService nowPlaying, ApplicationEventPublisher events) {
         this.follows = follows;
         this.musicPieces = musicPieces;
         this.liveEvents = liveEvents;
         this.nowPlaying = nowPlaying;
+        this.events = events;
+    }
+
+    // The server's clock, sent next to `nowPlaying.at` so a client works out the position without trusting its own
+    public static Instant serverTime() {
+        return Instant.now().truncatedTo(ChronoUnit.MILLIS);
     }
 
     // Publishes the caller's player state for their friends. An unknown or private piece just clears it, so the
     // caller learns nothing about pieces they can't see and the player never has to handle an error
-    public void updateNowPlaying(UserEntity user, String publicMusicPieceId, int positionSeconds, boolean isPlaying) {
+    public void updateNowPlaying(UserEntity user, String publicMusicPieceId, double positionSeconds, boolean isPlaying) {
         MusicPieceEntity piece = musicPieces.findByPublicId(publicMusicPieceId);
         if (piece == null) {
             nowPlaying.clear(user.getUserId());
-            return;
+        } else {
+            nowPlaying.update(user.getUserId(), piece, positionSeconds, isPlaying);
         }
-        nowPlaying.update(user.getUserId(), piece, positionSeconds, isPlaying);
+        events.publishEvent(new ListeningChanged(user.getUserId()));
     }
 
     public FriendsResponse list(UserEntity user, int limit, int offset) {
-        List<FollowRepository.FriendRow> rows = follows.findFriends(user.getUserId());
+        List<Friend> friends = friends(user.getUserId(), null);
+        int from = Math.min(offset, friends.size());
+        return new FriendsResponse(friends.size(), serverTime(),
+                friends.subList(from, Math.min(from + limit, friends.size())));
+    }
 
-        // Who's online and playing, read once per friend so the sort sees one consistent snapshot
-        record Live(FollowRepository.FriendRow row, boolean online, NowPlayingService.@Nullable Listening listening) {}
+    // One friend (internal id) as the viewer sees them; empty when they aren't friends (anymore)
+    public Optional<Friend> friend(String viewerId, String friendId) {
+        return friends(viewerId, Set.of(friendId)).stream().findFirst();
+    }
+
+    // The viewer's friends, sorted; only those in `only` (internal ids) when it's given
+    private List<Friend> friends(String viewerId, @Nullable Set<String> only) {
+        List<FollowRepository.FriendRow> rows = follows.findFriends(viewerId).stream()
+                .filter(row -> only == null || only.contains(row.getInternalUserId())).toList();
+
+        // Who's online and playing, read once per friend so the sort sees one consistent snapshot. Friends are in
+        // every audience but NO_ONE
+        record Live(FollowRepository.FriendRow row, boolean online, boolean visible, boolean canListenAlong,
+                    NowPlayingService.@Nullable Listening listening) {}
         List<Live> live = rows.stream().map(row -> {
             boolean online = liveEvents.isOnline(row.getInternalUserId());
-            return new Live(row, online, online ? nowPlaying.current(row.getInternalUserId()) : null);
+            boolean visible = ListeningAudience.valueOf(row.getListeningVisibility()).includes(true, true);
+            boolean canListenAlong = visible
+                    && ListeningAudience.valueOf(row.getListenAlongAudience()).includes(true, true);
+            return new Live(row, online, visible, canListenAlong,
+                    online && visible ? nowPlaying.current(row.getInternalUserId()) : null);
         }).toList();
 
         Set<String> pieceIds = new HashSet<>();
         for (Live l : live) {
-            if (!l.row().getMusicPieceId().isEmpty()) pieceIds.add(l.row().getMusicPieceId());
+            if (l.visible() && !l.row().getMusicPieceId().isEmpty()) pieceIds.add(l.row().getMusicPieceId());
             if (l.listening() != null) pieceIds.add(l.listening().publicMusicPieceId());
         }
-        Map<String, MusicPieceOverview> pieces = musicPieces.findOverviews(List.copyOf(pieceIds), user.getUserId())
+        Map<String, MusicPieceOverview> pieces = musicPieces.findOverviews(List.copyOf(pieceIds), viewerId)
                 .stream().collect(Collectors.toMap(MusicPieceOverview::musicPieceId, Function.identity()));
 
-        List<Friend> friends = live.stream().map(l -> {
+        return live.stream().map(l -> {
             FollowRepository.FriendRow row = l.row();
             FriendListen now = l.listening() == null ? null
                     : listen(pieces.get(l.listening().publicMusicPieceId()), l.listening().startedAt());
-            FriendListen last = row.getMusicPieceId().isEmpty() ? null
+            FriendListen last = !l.visible() || row.getMusicPieceId().isEmpty() ? null
                     : listen(pieces.get(row.getMusicPieceId()), Instant.ofEpochMilli(row.getPlayedAt()));
-            return new Friend(row.getUserId(), row.getUsername(), row.getPfpUrl(), l.online(), now, last);
+            Instant lastActiveAt = l.visible() ? latest(nowPlaying.lastActiveAt(row.getInternalUserId()),
+                    last == null ? null : last.at()) : null;
+            return new Friend(row.getUserId(), row.getUsername(), row.getPfpUrl(), l.online(), now, last,
+                    l.canListenAlong(), lastActiveAt);
         }).sorted(ORDER).toList();
-
-        int from = Math.min(offset, friends.size());
-        return new FriendsResponse(friends.size(), friends.subList(from, Math.min(from + limit, friends.size())));
     }
 
     // Null if the piece was made private between reading the play and loading the piece
-    private static @Nullable FriendListen listen(@Nullable MusicPieceOverview piece, Instant at) {
+    static @Nullable FriendListen listen(@Nullable MusicPieceOverview piece, Instant at) {
         return piece == null || !piece.isPublic() ? null : new FriendListen(piece, at);
+    }
+
+    private static @Nullable Instant latest(@Nullable Instant a, @Nullable Instant b) {
+        if (a == null) return b;
+        return b == null || a.isAfter(b) ? a : b;
     }
 
     private static @Nullable Instant latestListen(Friend friend) {

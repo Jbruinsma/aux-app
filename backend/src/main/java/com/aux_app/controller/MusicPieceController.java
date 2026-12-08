@@ -23,6 +23,7 @@ import com.aux_app.repository.ArtistRepository;
 import com.aux_app.repository.MusicPieceRepository;
 import com.aux_app.repository.PlayEventRepository;
 import com.aux_app.repository.UserFavoriteTrackRepository;
+import com.aux_app.services.AlbumCatalogService;
 import com.aux_app.services.AlbumService;
 import com.aux_app.services.LiveEventService;
 import com.aux_app.services.PlaybackEventService;
@@ -41,6 +42,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -53,6 +55,7 @@ public class MusicPieceController {
     private final ArtistRepository artists;
     private final AlbumRepository albums;
     private final AlbumService albumService;
+    private final AlbumCatalogService albumCatalog;
     private final MusicPieceRepository musicPieces;
     private final PlayEventRepository plays;
     private final UserFavoriteTrackRepository favorites;
@@ -67,6 +70,7 @@ public class MusicPieceController {
             ArtistRepository artists,
             AlbumRepository albums,
             AlbumService albumService,
+            AlbumCatalogService albumCatalog,
             MusicPieceRepository musicPieces,
             PlayEventRepository plays,
             UserFavoriteTrackRepository favorites,
@@ -80,6 +84,7 @@ public class MusicPieceController {
         this.artists = artists;
         this.albums = albums;
         this.albumService = albumService;
+        this.albumCatalog = albumCatalog;
         this.musicPieces = musicPieces;
         this.plays = plays;
         this.favorites = favorites;
@@ -126,6 +131,11 @@ public class MusicPieceController {
                       send it to keep the piece's own cover while it sits in the album.
                     - `tags`: up to 5, one value per tag (repeat the field). Lowercased and trimmed; each is 2-24
                       letters, digits, spaces, `&` or `-`. Unknown tags are created. `GET /api/tags` suggests some.
+                    - `trackNumber` (1-99) and `discNumber` (1-20): the piece's place on the album's tracklist.
+                      Ignored for a single. Each one not sent comes from the MP3's tags (`TRCK`, `TPOS`); a track
+                      number with no disc is on disc 1. When neither has a track number, the album is looked up in
+                      Apple's catalog in the background and the piece is matched by title, so `trackNumber` can
+                      appear a little later.
                     The caller is the uploader. Returns the new piece; `isFavorite` is always `false`.
                     """)
     @ApiResponse(responseCode = "200", description = "Music piece created; body is the new piece")
@@ -199,6 +209,10 @@ public class MusicPieceController {
                             piece.setCoverUrl(current.getCoverUrl());
                             piece.setUsesAlbumCover(true);
                         }
+                        Integer disc = musicPieceCreationDetails.discNumber();
+                        Integer number = musicPieceCreationDetails.trackNumber();
+                        piece.setTrack(disc != null ? disc : track.discNumber(),
+                                number != null ? number : track.trackNumber());
                     }
                     return List.of(piece);
                 };
@@ -233,6 +247,9 @@ public class MusicPieceController {
         if (imported != null) imported.complete();
         if (newTags != null) {
             this.tags.setPieceTags(newMusicPiece.getMusicPieceId(), newTags);
+        }
+        if (newMusicPiece.getAlbumId() != null && newMusicPiece.getTrackNumber() == null) {
+            this.albumCatalog.fill(newMusicPiece.getAlbumId());
         }
 
         // Live-refreshes the caller's uploads row (see LiveEventService)
@@ -297,6 +314,10 @@ public class MusicPieceController {
                       the piece stops using its album's cover.
                     - `tags`: same rules as on upload. Replaces all tags; send a single blank `tags` value to remove
                       them all.
+                    - `trackNumber` (1-99) and `discNumber` (1-20): the piece's place on its album's tracklist; one
+                      sent alone keeps the other. Ignored for a single. Moving the piece to another album or making
+                      it a single clears both unless new ones come with the move; a piece that joins an album without
+                      them is matched against Apple's catalog, as on upload.
                     The MP3 can't be replaced; upload a new piece instead. Returns the piece after the update.
                     """)
     @ApiResponse(responseCode = "200", description = "OK")
@@ -343,8 +364,16 @@ public class MusicPieceController {
             piece.setIsPublic(details.isPublic());
         }
         // After the artist change: the album must belong to the piece's new artist
+        String oldAlbumId = piece.getAlbumId();
         String droppedCover = this.albumService.placePiece(
                 piece, details.albumId(), details.removeFromAlbum(), details.useAlbumCover(), details.coverImage() != null);
+        if (!Objects.equals(oldAlbumId, piece.getAlbumId())) {
+            piece.setTrack(null, null);
+        }
+        if (piece.getAlbumId() != null && (details.discNumber() != null || details.trackNumber() != null)) {
+            piece.setTrack(details.discNumber() != null ? details.discNumber() : piece.getDiscNumber(),
+                    details.trackNumber() != null ? details.trackNumber() : piece.getTrackNumber());
+        }
 
         if (details.coverImage() != null) {
             this.uploads.replaceMusicPieceCover(piece, details.coverImage());
@@ -354,6 +383,9 @@ public class MusicPieceController {
         }
         if (newTags != null) {
             this.tags.setPieceTags(piece.getMusicPieceId(), newTags);
+        }
+        if (piece.getAlbumId() != null && piece.getTrackNumber() == null) {
+            this.albumCatalog.fill(piece.getAlbumId());
         }
 
         // ponytail: only the uploader's rows refresh live; other listeners' recents catch up on their next refresh

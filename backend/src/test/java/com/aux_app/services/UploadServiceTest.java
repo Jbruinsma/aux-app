@@ -161,6 +161,42 @@ class UploadServiceTest {
     }
 
     @Test
+    void mp3TrackTagsAreRead() {
+        // ID3v2.4: TRCK "3/12" in ISO-8859-1, TPOS "2/2" in UTF-16 with a BOM, then padding
+        byte[] v24 = tag(4, concat(frame(4, "TRCK", 0, "3/12".getBytes(StandardCharsets.ISO_8859_1)),
+                frame(4, "TPOS", 1, "2/2".getBytes(StandardCharsets.UTF_16)), new byte[20]));
+        UploadService.Mp3 mp3 = UploadService.parseMp3(concat(v24, mp3Frames(MPEG1_128K, 31)));
+        assertEquals(2, mp3.discNumber());
+        assertEquals(3, mp3.trackNumber());
+
+        // ID3v2.3, track only: the disc is left for setTrack to make 1
+        Integer[] v23 = UploadService.readTrackTags(tag(3, frame(3, "TRCK", 3, "7".getBytes(StandardCharsets.UTF_8))));
+        assertArrayEquals(new Integer[] {null, 7}, v23);
+        // Out of range, not a number, and no tag at all
+        assertArrayEquals(new Integer[] {null, null},
+                UploadService.readTrackTags(tag(3, frame(3, "TRCK", 0, "100".getBytes(StandardCharsets.ISO_8859_1)))));
+        assertArrayEquals(new Integer[] {null, null},
+                UploadService.readTrackTags(tag(3, frame(3, "TRCK", 0, "A1".getBytes(StandardCharsets.ISO_8859_1)))));
+        assertArrayEquals(new Integer[] {null, null}, UploadService.readTrackTags(mp3Frames(MPEG1_128K, 31)));
+    }
+
+    // An ID3v2 tag around `body`; the size is syncsafe
+    private static byte[] tag(int version, byte[] body) {
+        int n = body.length;
+        return concat(new byte[] {'I', 'D', '3', (byte) version, 0, 0,
+                (byte) (n >> 21 & 0x7F), (byte) (n >> 14 & 0x7F), (byte) (n >> 7 & 0x7F), (byte) (n & 0x7F)}, body);
+    }
+
+    // A text frame: encoding byte then text. 2.4 sizes are syncsafe, 2.3 sizes plain (the same below 128)
+    private static byte[] frame(int version, String id, int encoding, byte[] text) {
+        int n = text.length + 1;
+        byte[] size = version == 4
+                ? new byte[] {(byte) (n >> 21 & 0x7F), (byte) (n >> 14 & 0x7F), (byte) (n >> 7 & 0x7F), (byte) (n & 0x7F)}
+                : ByteBuffer.allocate(4).putInt(n).array();
+        return concat(id.getBytes(StandardCharsets.ISO_8859_1), size, new byte[] {0, 0, (byte) encoding}, text);
+    }
+
+    @Test
     void mp3KeepsOnlyFramesAndMeasuresDuration() {
         byte[] frames = mp3Frames(MPEG1_128K, 31);
         byte[] id3v2 = new byte[110];

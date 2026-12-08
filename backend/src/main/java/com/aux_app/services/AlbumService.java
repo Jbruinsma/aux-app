@@ -3,6 +3,7 @@ package com.aux_app.services;
 import com.aux_app.dto.album.AlbumCreationDetails;
 import com.aux_app.dto.album.AlbumDetails;
 import com.aux_app.dto.album.AlbumDetailsUpdate;
+import com.aux_app.dto.album.AlbumTrackOrder;
 import com.aux_app.dto.artist.ArtistSummary;
 import com.aux_app.dto.users.PlaylistOwner;
 import com.aux_app.entity.AlbumEntity;
@@ -11,6 +12,7 @@ import com.aux_app.entity.MusicPieceEntity;
 import com.aux_app.error.AuxException;
 import com.aux_app.repository.AlbumRepository;
 import com.aux_app.repository.ArtistRepository;
+import com.aux_app.repository.MusicPieceRepository;
 import com.aux_app.repository.UserRepository;
 import com.aux_app.entity.UserEntity;
 import org.springframework.context.ApplicationEventPublisher;
@@ -19,7 +21,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 // Albums and the covers they share with their pieces. A piece that uses its album's cover holds a copy of the
@@ -30,21 +36,27 @@ public class AlbumService {
 
     private final AlbumRepository albums;
     private final ArtistRepository artists;
+    private final MusicPieceRepository musicPieces;
     private final UserRepository users;
     private final UploadService uploads;
     private final TransactionTemplate transactions;
     private final ApplicationEventPublisher events;
+    private final AlbumCatalogService catalog;
 
     public AlbumService(
             AlbumRepository albums,
             ArtistRepository artists,
+            MusicPieceRepository musicPieces,
             UserRepository users,
             UploadService uploads,
             TransactionTemplate transactions,
-            ApplicationEventPublisher events
+            ApplicationEventPublisher events,
+            AlbumCatalogService catalog
     ) {
         this.albums = albums;
         this.artists = artists;
+        this.musicPieces = musicPieces;
+        this.catalog = catalog;
         this.users = users;
         this.uploads = uploads;
         this.transactions = transactions;
@@ -70,6 +82,7 @@ public class AlbumService {
 
     public AlbumEntity update(UserEntity user, String albumId, AlbumDetailsUpdate details) {
         AlbumEntity album = findEditableAlbum(albumId, user);
+        boolean renamed = details.albumName() != null && !details.albumName().equals(album.getAlbumName());
 
         if (details.albumName() != null) {
             AlbumEntity sameName = albums.findByArtistIdAndAlbumNameIgnoreCase(album.getArtistId(), details.albumName());
@@ -93,8 +106,46 @@ public class AlbumService {
             albums.save(album);
         }
 
+        if (renamed) {
+            catalog.forget(album.getAlbumId());
+        }
         publishUploads(album);
         return album;
+    }
+
+    // Sets the listed pieces' places; pieces left out keep theirs. Any piece on the album can be placed, including
+    // other people's. All or nothing
+    public void setTrackOrder(UserEntity user, String albumId, AlbumTrackOrder order) {
+        AlbumEntity album = findEditableAlbum(albumId, user);
+        transactions.executeWithoutResult(status -> {
+            List<MusicPieceEntity> pieces = musicPieces.findByAlbumIdOrderByCreatedAt(album.getAlbumId());
+            Map<String, MusicPieceEntity> byId = pieces.stream()
+                    .collect(Collectors.toMap(MusicPieceEntity::getPublicId, Function.identity()));
+            Set<String> listed = new HashSet<>();
+            for (AlbumTrackOrder.Track track : order.tracks()) {
+                MusicPieceEntity piece = byId.get(track.musicPieceId());
+                if (piece == null) {
+                    throw invalidTracks(track.musicPieceId() + " isn't on the album");
+                }
+                if (!listed.add(track.musicPieceId())) {
+                    throw invalidTracks(track.musicPieceId() + " is listed twice");
+                }
+                piece.setTrack(track.discNumber(), track.trackNumber());
+            }
+            // Checked on the result, so a listed piece can't take a place a left-out piece keeps
+            Set<List<Integer>> places = new HashSet<>();
+            for (MusicPieceEntity piece : pieces) {
+                if (piece.getTrackNumber() != null && !places.add(List.of(piece.getDiscNumber(), piece.getTrackNumber()))) {
+                    throw invalidTracks("Two pieces would be disc " + piece.getDiscNumber() + ", track " + piece.getTrackNumber());
+                }
+            }
+            musicPieces.saveAll(pieces);
+        });
+        publishUploads(album);
+    }
+
+    private static AuxException invalidTracks(String message) {
+        return new AuxException(HttpStatus.BAD_REQUEST, "INVALID_FIELD", message, "tracks");
     }
 
     // Pieces stay, as singles, and keep the cover they show
