@@ -53,7 +53,7 @@ it('lists artist, playlist and uploader in the song menu, and navigates and clos
   await wrapper.get('.mini-open').trigger('click')
   await wrapper.get('.meta-btn').trigger('click')
   const items = wrapper.findAll('[role="menuitem"]')
-  expect(items.map(i => i.text())).toEqual(['Go to artistKanye West', 'Go to playlistRoad trip', 'Go to uploadertest1'])
+  expect(items.map(i => i.text())).toEqual(['Go to ArtistKanye West', 'Go to PlaylistRoad trip', 'Go to Uploadertest1'])
   await items[1].trigger('click')
   await flushPromises()
   expect(router.currentRoute.value.fullPath).toBe('/playlist/owner/p1')
@@ -62,7 +62,7 @@ it('lists artist, playlist and uploader in the song menu, and navigates and clos
 
 it('leaves out menu rows it has no link for, and shows no menu when there are none', async () => {
   await render({ playlistLink: null })
-  expect(wrapper.findAll('[role="menuitem"]').map(i => i.text())).toEqual(['Go to artistKanye West', 'Go to uploadertest1'])
+  expect(wrapper.findAll('[role="menuitem"]').map(i => i.text())).toEqual(['Go to ArtistKanye West', 'Go to Uploadertest1'])
   wrapper.unmount()
   await render({ playlistLink: null, uploader: null, piece: { ...piece, artistId: '' } })
   expect(wrapper.find('.meta-btn').exists()).toBe(false)
