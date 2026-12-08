@@ -1,6 +1,7 @@
 package com.aux_app.controller;
 
 import com.aux_app.dto.artist.ArtistSummary;
+import com.aux_app.dto.artist.TopArtist;
 import com.aux_app.dto.music_piece.TopMusicPiece;
 import com.aux_app.auth.OptionalCurrentUser;
 import com.aux_app.dto.search.MusicPieceSearchResult;
@@ -16,8 +17,9 @@ import com.aux_app.repository.PlayEventRepository;
 import com.aux_app.repository.PlaylistRepository;
 import com.aux_app.repository.TagRepository;
 import com.aux_app.repository.UserRepository;
-import com.aux_app.services.CachedValue;
+import com.aux_app.services.CachedMap;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,13 +28,14 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/core")
@@ -45,8 +48,14 @@ public class CoreController {
     private final MusicPieceRepository musicPieces;
     private final PlaylistRepository playlists;
     private final PlayEventRepository playEvents;
-    // Every landing page visit asks for it, and it counts a week of plays, so it's worked out at most every 5 minutes
-    private final CachedValue<List<TopMusicPiece>> topPieces = new CachedValue<>(Duration.ofMinutes(5), this::loadTopPieces);
+    // Chart periods, keyed by the `period` param
+    private static final Map<String, Duration> PERIODS = Map.of(
+            "7d", Duration.ofDays(7), "30d", Duration.ofDays(30), "90d", Duration.ofDays(90),
+            "180d", Duration.ofDays(180), "365d", Duration.ofDays(365));
+    // Every landing page visit asks for them, and they count up to a year of plays, so each period is worked out at
+    // most every 5 minutes
+    private final CachedMap<String, List<TopMusicPiece>> topPieces = new CachedMap<>(Duration.ofMinutes(5), PERIODS.size());
+    private final CachedMap<String, List<TopArtist>> topArtists = new CachedMap<>(Duration.ofMinutes(5), PERIODS.size());
 
     public CoreController(
             UserRepository users,
@@ -74,24 +83,54 @@ public class CoreController {
     @GetMapping("/top")
     @Operation(
             summary = "Get the top music pieces",
-            description = "Public. The 10 public music pieces played most in the last 7 days, most played first, each with its `playCount`. "
-                    + "Uploaders' plays of their own pieces don't count. Fewer than 10, or none, when little was played. "
-                    + "Worked out at most every 5 minutes, so a new play can take that long to show."
+            description = "Public. The 10 public music pieces played most in `period`, most played first, each with its "
+                    + "`playCount` in that period. Uploaders' plays of their own pieces count. Fewer than 10, or none, "
+                    + "when little was played. Worked out at most every 5 minutes per period, so a new play can take "
+                    + "that long to show."
     )
     @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "400", description = "Unknown `period` (code INVALID_FIELD)")
     @ResponseStatus(HttpStatus.OK)
-    public List<TopMusicPiece> getTopMusicPieces() {
-        return topPieces.get();
-    }
-
-    private List<TopMusicPiece> loadTopPieces() {
-        long since = Instant.now().minus(7, ChronoUnit.DAYS).toEpochMilli();
-        return playEvents.findTopPieces(since, DEFAULT_LIMIT).stream()
+    public List<TopMusicPiece> getTopMusicPieces(
+            @Parameter(description = "`7d`, `30d`, `90d`, `180d` or `365d`", example = "30d")
+            @RequestParam(defaultValue = "7d") String period
+    ) {
+        long since = since(period);
+        return topPieces.get(period, p -> playEvents.findTopPieces(since, DEFAULT_LIMIT).stream()
                 .map(r -> new TopMusicPiece(r.getMusicPieceId(), r.getName(), r.getCoverUrl(),
                         new ArtistSummary(r.getArtistId(), r.getArtistName(), r.getArtistPfpUrl()),
                         new PlaylistOwner(r.getUploaderId(), r.getUploaderPfpUrl(), r.getUploaderUsername()),
                         r.getPlayCount()))
-                .toList();
+                .toList());
+    }
+
+    @GetMapping("/top-artists")
+    @Operation(
+            summary = "Get the top artists",
+            description = "Public. The 10 artists whose public pieces were played most in `period`, most played first, "
+                    + "each with its `playCount` in that period. Counted like `GET /api/core/top`, uploaders' own plays "
+                    + "included. Worked out at most every 5 minutes per period."
+    )
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "400", description = "Unknown `period` (code INVALID_FIELD)")
+    public List<TopArtist> getTopArtists(
+            @Parameter(description = "`7d`, `30d`, `90d`, `180d` or `365d`", example = "30d")
+            @RequestParam(defaultValue = "7d") String period
+    ) {
+        long since = since(period);
+        return topArtists.get(period, p -> playEvents.findTopArtists(since, DEFAULT_LIMIT).stream()
+                .map(r -> new TopArtist(new ArtistSummary(r.getArtistId(), r.getArtistName(), r.getArtistPfpUrl()),
+                        r.getPlayCount()))
+                .toList());
+    }
+
+    private static long since(String period) {
+        Duration length = PERIODS.get(period);
+        if (length == null) {
+            throw new AuxException(HttpStatus.BAD_REQUEST, "INVALID_FIELD",
+                    "period must be 7d, 30d, 90d, 180d or 365d", "period");
+        }
+        return Instant.now().minus(length).toEpochMilli();
     }
 
     @GetMapping("/search")
@@ -118,7 +157,9 @@ public class CoreController {
                                         {
                                           "userId": "u_41x9Rb",
                                           "username": "justin",
-                                          "profilePictureUrl": "https://aux.justinabruinsma.com/pfp/3f2b8c1e-8d4a-4c6e-9a51-2f0d7b9e6c11.webp"
+                                          "profilePictureUrl": "https://aux.justinabruinsma.com/pfp/3f2b8c1e-8d4a-4c6e-9a51-2f0d7b9e6c11.webp",
+                                          "isFollowing": true,
+                                          "followsMe": false
                                         }
                                       ]
                                     }
@@ -204,11 +245,13 @@ public class CoreController {
         return switch (query.category()) {
             case USERS -> new SearchEntity<>(
                     users.countSearchUsers(pattern),
-                    users.searchUsers(pattern, limit, offset).stream()
+                    users.searchUsers(pattern, userId, limit, offset).stream()
                             .map(u -> new UserSearchResult(
                                     u.getUserId(),
                                     u.getUsername(),
-                                    u.getProfilePictureUrl()
+                                    u.getProfilePictureUrl(),
+                                    Integer.valueOf(1).equals(u.getIsFollowing()),
+                                    Integer.valueOf(1).equals(u.getFollowsMe())
                                     )
                             ).toList());
             case MUSIC -> new SearchEntity<>(

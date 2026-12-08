@@ -1,23 +1,23 @@
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { request } from '@/utils/api.js'
 import { DEFAULT_LISTENING_PRIVACY, readListeningPrivacy, saveListeningPrivacy } from './listeningPrivacy.js'
 
-beforeEach(() => localStorage.clear())
+vi.mock('@/utils/api.js', () => ({ request: vi.fn() }))
+
+beforeEach(() => request.mockReset())
 
 it('starts with friends only, for both choices', () => {
-  expect(readListeningPrivacy('u1')).toEqual(DEFAULT_LISTENING_PRIVACY)
+  expect(readListeningPrivacy(null)).toEqual(DEFAULT_LISTENING_PRIVACY)
   expect(DEFAULT_LISTENING_PRIVACY).toEqual({ listeningVisibility: 'FRIENDS', listenAlongAudience: 'FRIENDS' })
 })
 
-it('keeps each choice separately, per account', () => {
-  expect(saveListeningPrivacy('u1', { listeningVisibility: 'EVERYONE' })).toEqual({ listeningVisibility: 'EVERYONE', listenAlongAudience: 'FRIENDS' })
-  saveListeningPrivacy('u1', { listenAlongAudience: 'NO_ONE' })
-  expect(readListeningPrivacy('u1')).toEqual({ listeningVisibility: 'EVERYONE', listenAlongAudience: 'NO_ONE' })
-  expect(readListeningPrivacy('u2')).toEqual(DEFAULT_LISTENING_PRIVACY)
+it('reads both from the settings, ignoring a value it does not know', () => {
+  expect(readListeningPrivacy({ listeningVisibility: 'EVERYONE', listenAlongAudience: 'NO_ONE' })).toEqual({ listeningVisibility: 'EVERYONE', listenAlongAudience: 'NO_ONE' })
+  expect(readListeningPrivacy({ listeningVisibility: 'SOMEONE' }).listeningVisibility).toBe('FRIENDS')
 })
 
-it('ignores a saved value it does not know', () => {
-  localStorage.setItem('listeningPrivacy:u1', JSON.stringify({ listeningVisibility: 'SOMEONE' }))
-  expect(readListeningPrivacy('u1').listeningVisibility).toBe('FRIENDS')
-  localStorage.setItem('listeningPrivacy:u1', '{not json')
-  expect(readListeningPrivacy('u1')).toEqual(DEFAULT_LISTENING_PRIVACY)
+it('saves one choice and returns both as the server has them', async () => {
+  request.mockResolvedValue({ listeningVisibility: 'EVERYONE', listenAlongAudience: 'FRIENDS' })
+  expect(await saveListeningPrivacy({ listeningVisibility: 'EVERYONE' })).toEqual({ listeningVisibility: 'EVERYONE', listenAlongAudience: 'FRIENDS' })
+  expect(request).toHaveBeenCalledWith('PUT', '/api/users/me/listening-privacy', { listeningVisibility: 'EVERYONE' }, { notifyOnError: false })
 })

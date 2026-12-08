@@ -6,6 +6,7 @@ import com.aux_app.dto.album.AlbumCreationDetails;
 import com.aux_app.dto.album.AlbumDetails;
 import com.aux_app.dto.album.AlbumDetailsUpdate;
 import com.aux_app.dto.album.AlbumOverview;
+import com.aux_app.dto.album.AlbumTrackOrder;
 import com.aux_app.dto.album.TopAlbumsResponse;
 import com.aux_app.dto.music_piece.MusicPiecePage;
 import com.aux_app.entity.AlbumEntity;
@@ -123,8 +124,9 @@ public class AlbumController {
             summary = "List an album's music pieces",
             description = """
                     Public; a token is optional. The album's pieces the caller can play on their own: every public
-                    one, plus the caller's own private ones. Most played first (all plays, all time), newest as the
-                    tie-break, the same order as an artist's pieces; there are no track numbers. Pages of 50: send
+                    one, plus the caller's own private ones. In tracklist order (`discNumber`, then `trackNumber`);
+                    pieces without a track number come last, most played first (all plays, all time), newest as the
+                    tie-break. Pages of 50: send
                     `nextCursor` back as `cursor` for the next page. For "Play album", play them in this order with
                     `/stream` and no `playlistId`.
                     """)
@@ -141,6 +143,30 @@ public class AlbumController {
         return OffsetCursor.page(this.musicPieces.findAlbumPieces(
                         album.getAlbumId(), user == null ? null : user.getUserId(), PIECE_PAGE_SIZE + 1, offset),
                 offset, PIECE_PAGE_SIZE);
+    }
+
+    @PutMapping("/albums/{albumId}/track-order")
+    @Operation(
+            summary = "Set an album's track order",
+            description = """
+                    Only the album's creator or the artist's creator (`canEdit`), including for pieces other people
+                    uploaded to the album. JSON body: `tracks`, each `{ musicPieceId, discNumber, trackNumber }` (disc
+                    1-20, track 1-99). Pieces left out keep their numbers. All or nothing. Returns all the album's
+                    pieces the caller can play, in the new order, in one list (`nextCursor` is always null).
+                    """)
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "400", description = "A piece that isn't on the album, a piece listed twice, two pieces on the same disc and track (counting pieces left out), or numbers out of range (code INVALID_FIELD)")
+    @ApiResponse(responseCode = "403", description = "Caller didn't create the album or its artist (code NOT_ALBUM_EDITOR)")
+    @ApiResponse(responseCode = "404", description = "Album not found (code ALBUM_NOT_FOUND)")
+    public MusicPiecePage setTrackOrder(
+            @Parameter(description = "Public id of the album", example = "l_4Hq9xT") @PathVariable String albumId,
+            @CurrentUser UserEntity user,
+            @Valid @RequestBody AlbumTrackOrder order
+    ) {
+        this.albumService.setTrackOrder(user, albumId, order);
+        AlbumEntity album = this.albumService.findAlbum(albumId);
+        // ponytail: one list capped at 1000; an album that long would need paging here
+        return new MusicPiecePage(this.musicPieces.findAlbumPieces(album.getAlbumId(), user.getUserId(), 1000, 0), null);
     }
 
     @PutMapping(value = "/albums/{albumId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

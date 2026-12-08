@@ -38,11 +38,7 @@ export function fetchArtistPieces(artistId, cursor = null) {
   return fetchAPI(`${artistUrl(artistId)}/music-pieces${query}`, { notifyOnError: false })
 }
 
-// Listing every artist isn't in the API yet (BACKEND_REQUESTS.md, "Every artist, paged"): GET /api/artists needs `q` and returns at most 20.
-// While this is true Explore's Artists tab only searches; set it to false once the paged list exists
-export const ARTIST_DIRECTORY_MOCKED = true
-
-// { artists: [ArtistSummary], nextCursor }: every artist, 50 per page
+// { artists: [ArtistSummary], nextCursor }: every artist, A to Z, 50 per page. Public; nextCursor is null on the last page
 export function fetchAllArtists(cursor = null) {
   const query = cursor ? `?${new URLSearchParams({ cursor })}` : ''
   return fetchAPI(`${API_BASE_URL}/api/artists/all${query}`, { notifyOnError: false })

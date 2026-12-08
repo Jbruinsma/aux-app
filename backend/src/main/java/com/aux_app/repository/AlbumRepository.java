@@ -35,9 +35,43 @@ public interface AlbumRepository extends JpaRepository<AlbumEntity, String> {
 
     // Pieces keep the cover they show: a piece that used the album's cover now holds it as its own
     @Modifying
-    @Query(value = "UPDATE music_pieces SET album_id = NULL, uses_album_cover = 0 WHERE album_id = :albumId",
+    @Query(value = """
+            UPDATE music_pieces SET album_id = NULL, uses_album_cover = 0, disc_number = NULL, track_number = NULL
+            WHERE album_id = :albumId""",
             nativeQuery = true)
     int detachPieces(@Param("albumId") String albumId);
+
+    // Apple's tracklist for the album (AlbumCatalogService), in order
+    @Query(value = """
+            SELECT disc_number AS discNumber, track_number AS trackNumber, title FROM album_catalog_tracks
+            WHERE album_id = :albumId ORDER BY disc_number, track_number
+            """, nativeQuery = true)
+    List<CatalogTrackRow> findCatalogTracks(@Param("albumId") String albumId);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO album_catalog_tracks (album_id, disc_number, track_number, title)
+            VALUES (:albumId, :discNumber, :trackNumber, :title) ON CONFLICT DO NOTHING
+            """, nativeQuery = true)
+    void addCatalogTrack(@Param("albumId") String albumId, @Param("discNumber") int discNumber,
+                         @Param("trackNumber") int trackNumber, @Param("title") String title);
+
+    @Modifying
+    @Query(value = "DELETE FROM album_catalog_tracks WHERE album_id = :albumId", nativeQuery = true)
+    void clearCatalogTracks(@Param("albumId") String albumId);
+
+    // Albums not looked up in Apple's catalog yet that have a piece without a track number
+    @Query(value = """
+            SELECT DISTINCT al.album_id FROM albums al JOIN music_pieces mp ON mp.album_id = al.album_id
+            WHERE al.catalog_status IS NULL AND mp.track_number IS NULL
+            """, nativeQuery = true)
+    List<String> findAlbumsAwaitingCatalog();
+
+    interface CatalogTrackRow {
+        Integer getDiscNumber();
+        Integer getTrackNumber();
+        String getTitle();
+    }
 
     // Internal ids of everyone with a piece in the album, for live refreshes
     @Query(value = "SELECT DISTINCT uploader_user_id FROM music_pieces WHERE album_id = :albumId", nativeQuery = true)

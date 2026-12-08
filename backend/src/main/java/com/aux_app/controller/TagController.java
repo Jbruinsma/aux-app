@@ -55,7 +55,7 @@ public class TagController {
             description = """
                     Public. The same tags as `GET /api/tags` with no `q`, in the same order, each with up to 5 artists:
                     most played in public pieces with the tag over the last 30 days first (uploaders' plays of their
-                    own pieces don't count), then the artist with the newest such piece. An artist can be top in
+                    own pieces count), then the artist with the newest such piece. An artist can be top in
                     several tags; Explore's genre tiles skip one already shown on an earlier tile. Worked out at most
                     every 5 minutes, so a new play or upload can take that long to show.
                     """)
@@ -70,7 +70,7 @@ public class TagController {
             description = """
                     Public; a token is optional. Public pieces carrying the tag, matched case-insensitively. The
                     caller's own private pieces are left out too, since the list is for discovery. Most played in the
-                    last 30 days first (uploaders' plays of their own pieces don't count), newest as the tie-break.
+                    last 30 days first (uploaders' plays of their own pieces count), newest as the tie-break.
                     Pages of 50: send `nextCursor` back as `cursor` for the next page. The order follows live play
                     counts, so a piece can move between pages while they're being read. Play them with `/stream` and
                     no `playlistId`.

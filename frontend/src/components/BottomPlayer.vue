@@ -334,7 +334,7 @@ function closeFullView() {
 
 const listenAlong = useListenAlongStore()
 
-// Moving the song yourself (the slider, a lyric line) leaves Listen Along: otherwise its next check would pull you
+// Moving the song yourself (the slider, a lyric line) leaves Listen Along: otherwise the next `listen-along` event would pull you
 // back to where your friend is
 function userSeek(seconds) {
   if (listenAlong.friend) listenAlong.stop()

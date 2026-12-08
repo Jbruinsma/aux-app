@@ -163,10 +163,14 @@ Repositories are left out to keep lines readable: every controller and service r
 | `YoutubeImportService` | Testers and admins only, behind `AUX_YOUTUBE_IMPORT_ENABLED`: turns a YouTube link into an MP3 with yt-dlp in the background (in-memory jobs); `/create` takes the `importId` in place of a file. Accepts only YouTube video URLs, and yt-dlp only gets a URL rebuilt from the video id |
 | `EmailService` | Sends mail through Resend |
 | `TagService` | Tag rules and setting a piece's or playlist's tags |
-| `AlbumService` | Album rules: who can edit, which album and cover a piece ends up with, keeping shared covers in sync |
+| `AlbumService` | Album rules: who can edit, which album and cover a piece ends up with, keeping shared covers in sync, track order |
+| `AlbumCatalogService` | Fills in album track numbers the MP3 tags didn't have, from Apple's public iTunes catalog: one background lookup per album (one call every 3.5 s), tracklist stored in `album_catalog_tracks`, pieces matched by title |
 | `RecommendationService` | Music like a piece, for `/discover` |
 | `NotificationService` | Notification pages and read state |
 | `LiveEventService` | Open event streams; pushes fresh sections after data changes |
+| `NowPlayingService` | What each user's player last reported (in memory), and when they were last active |
+| `FriendsService` | The friends list as one viewer sees it: live state, listening privacy, `lastActiveAt` |
+| `ListenAlongService` | Who's listening along with whom (in memory); sends the `friends`, `listen-along` and `listeners` events and ends sessions |
 | `AccountService` | Deletes an account and everything the user had |
 
 ## 4. Playback flow
@@ -206,7 +210,7 @@ sequenceDiagram
 
 ## 5. Data model
 
-Flyway migrations: `V1__baseline.sql`, `V2__Public_ids.java` (adds a random base62 `public_id` to users, playlists, artists, and music_pieces), `V3__playlist_members.sql`, `V4__notifications.sql`, `V5__user_play_preferences.sql`, `V6__tags.sql`, `V7__music_pieces_artist_index.sql`, `V8__play_events_millis.sql`, `V9__albums.sql`, `V10__user_roles.sql`, `V11__refresh_tokens.sql`, `V12__follows_visibility.sql`, `V13__follow_notifications.sql` (rebuilds `notifications` so `playlist_id` can be null for `NEW_FOLLOWER`).
+Flyway migrations: `V1__baseline.sql`, `V2__Public_ids.java` (adds a random base62 `public_id` to users, playlists, artists, and music_pieces), `V3__playlist_members.sql`, `V4__notifications.sql`, `V5__user_play_preferences.sql`, `V6__tags.sql`, `V7__music_pieces_artist_index.sql`, `V8__play_events_millis.sql`, `V9__albums.sql`, `V10__user_roles.sql`, `V11__refresh_tokens.sql`, `V12__follows_visibility.sql`, `V13__follow_notifications.sql` (rebuilds `notifications` so `playlist_id` can be null for `NEW_FOLLOWER`), `V14__unmask_song_titles.sql` (puts back the 22 titles the profanity filter masked, one letter starred), `V15__track_numbers.sql`, `V16__listening_privacy.sql`.
 
 ### Core tables
 

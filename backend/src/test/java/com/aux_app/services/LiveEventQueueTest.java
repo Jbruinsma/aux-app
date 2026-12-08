@@ -1,5 +1,10 @@
 package com.aux_app.services;
 
+import static org.mockito.ArgumentMatchers.any;
+import com.aux_app.dto.users.Listeners;
+import com.aux_app.dto.users.ListenAlong;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.ObjectProvider;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -27,7 +32,7 @@ class LiveEventQueueTest {
         List<Runnable> tasks = new ArrayList<>();
         LiveEventService live = new LiveEventService(mock(PlaylistMembersService.class), mock(PlaybackEventService.class),
                 users, mock(MusicPieceRepository.class), mock(NotificationService.class), mock(CompatibilityService.class), new NowPlayingService(),
-                tasks::add);
+                listenAlong(), mock(ApplicationEventPublisher.class), tasks::add);
         live.connect("u1", Instant.now().plusSeconds(3600)); // snapshot reads the library once
 
         for (int i = 0; i < 10; i++) live.onUpdate(new Update(Set.of("u1"), Set.of(Section.LIBRARY)));
@@ -40,5 +45,15 @@ class LiveEventQueueTest {
         // Once sent, the next update queues a new task
         live.onUpdate(new Update(Set.of("u1"), Set.of(Section.LIBRARY)));
         assertEquals(1, tasks.size());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<ListenAlongService> listenAlong() {
+        ListenAlongService service = mock(ListenAlongService.class);
+        when(service.state(any())).thenReturn(new ListenAlong(null, Instant.now(), null, null));
+        when(service.listeners(any())).thenReturn(new Listeners(List.of()));
+        ObjectProvider<ListenAlongService> provider = mock(ObjectProvider.class);
+        when(provider.getObject()).thenReturn(service);
+        return provider;
     }
 }

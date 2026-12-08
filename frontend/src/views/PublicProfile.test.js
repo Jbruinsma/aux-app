@@ -222,8 +222,8 @@ it('offers Listen Along on a profile that is listening, followed or not, and sto
   const along = (await import('@/stores/listenAlong.js')).useListenAlongStore()
   const start = vi.spyOn(along, 'start').mockResolvedValue()
   await wrapper.get('button[aria-label="Listen Along with pal"]').trigger('click')
-  expect(start).toHaveBeenCalledWith(expect.objectContaining({ username: 'pal', nowPlaying }), 0, { fromProfile: true })
-  along.friend = { username: 'pal', fromProfile: true }
+  expect(start).toHaveBeenCalledWith(expect.objectContaining({ username: 'pal' }))
+  along.friend = { username: 'pal' }
   await flushPromises()
   const stop = vi.spyOn(along, 'stop').mockImplementation(() => {})
   await wrapper.get('button[aria-label="Stop Listening Along with pal"]').trigger('click')
@@ -241,4 +241,21 @@ it('shows what they are listening to without Listen Along when they do not allow
   backend(profile({ nowPlaying: null }))
   await render()
   expect(wrapper.find('.listening').exists()).toBe(false)
+})
+
+it('asks what they are playing every 15 seconds while the page is open', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    backend(profile({ nowPlaying: null, canListenAlong: false }))
+    await render()
+    const nowPlaying = { musicPiece: { musicPieceId: 'm2', name: 'Ivy', coverUrl: null, artistSummary: null }, at: new Date().toISOString() }
+    fetchAPI.mockResolvedValueOnce({ nowPlaying, canListenAlong: true, serverTime: new Date().toISOString() })
+    vi.advanceTimersByTime(15_000)
+    await flushPromises()
+    expect(fetchAPI.mock.calls.at(-1)[0]).toBe('/api/users/pal/now-playing')
+    expect(wrapper.get('.now').text()).toContain('Listening to Ivy')
+    expect(wrapper.find('button[aria-label="Listen Along with pal"]').exists()).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
 })

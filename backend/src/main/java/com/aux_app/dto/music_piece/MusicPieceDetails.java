@@ -24,10 +24,13 @@ public record MusicPieceDetails(
         @Schema(description = "Always true here: pieces the caller can't play are a 404", example = "true") boolean isAvailable,
         @Schema(description = "Length in seconds; null for pieces uploaded before lengths were stored", example = "214") Integer durationSeconds,
         @Schema(description = "Every recorded listen, all time, from everyone", example = "1280") long playCount,
-        @Schema(description = "When the piece was uploaded (UTC)", example = "2026-10-03T21:28:57Z") Instant createdAt
+        @Schema(description = "When the piece was uploaded (UTC)", example = "2026-10-03T21:28:57Z") Instant createdAt,
+        @Schema(description = "Disc on the album's tracklist, 1-based; null when unknown, and always null on a single", nullable = true, example = "1") Integer discNumber,
+        @Schema(description = "Track on that disc, 1-based; null when unknown, and always null on a single", nullable = true, example = "3") Integer trackNumber
 ) {
     public static MusicPieceDetails of(MusicPieceOverview o, Integer durationSeconds, long playCount, Instant createdAt) {
         return new MusicPieceDetails(o.musicPieceId(), o.name(), o.coverUrl(), o.artistSummary(), o.album(), o.usesAlbumCover(), o.uploader(), o.tags(),
-                o.isPublic(), o.isFavorite(), o.isAvailable(), durationSeconds, playCount, createdAt);
+                o.isPublic(), o.isFavorite(), o.isAvailable(), durationSeconds, playCount, createdAt,
+                o.discNumber(), o.trackNumber());
     }
 }

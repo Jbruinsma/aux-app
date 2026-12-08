@@ -32,7 +32,7 @@ class TagPiecesQueryTest {
             exec(db, "INSERT INTO artists (artist_id, artist_name, public_id) VALUES ('A', 'A', 'a_A')");
             exec(db, "INSERT INTO tags (tag_id, tag) VALUES ('t1', 'lo-fi test'), ('t2', 'rock test')");
             // since = 1000. 'hot' has 2 recent plays (one as seeded text); 'stale' has 3, all before the window;
-            // 'self' only has plays by its uploader; 'old' and 'new' have none, so the newer one comes first.
+            // 'self' has 2 plays by its uploader, which count; 'old' and 'new' have none, so the newer one comes first.
             // 'priv' is private (left out even for its uploader) and 'rock' has another tag.
             exec(db, "INSERT INTO music_pieces (music_piece_id, uploader_user_id, artist_id, mp3_file_url, is_public, public_id, name, created_at) VALUES "
                     + "('hot', 'up', 'A', 'x', 1, 'm_hot', 'hot', 1), ('stale', 'up', 'A', 'x', 1, 'm_stale', 'stale', 2), "
@@ -46,9 +46,9 @@ class TagPiecesQueryTest {
                     + "('e3', 'fan', 'stale', 1, 60), ('e4', 'fan', 'stale', 2, 60), ('e5', 'fan', 'stale', 3, 60), "
                     + "('e6', 'up', 'self', 2000, 60), ('e7', 'up', 'self', 2000, 60), ('e8', 'fan', 'priv', 2000, 60)");
 
-            // 'self' ties at 0 recent plays with 'stale', 'old' and 'new', so they go newest first
-            assertEquals(List.of("hot", "new", "old", "self", "stale"), names(db, "lo-fi test", "up", 10, 0));
-            assertEquals(List.of("new", "old"), names(db, "lo-fi test", null, 2, 1));
+            // 'self' ties 'hot' at 2 recent plays and is newer; 'stale', 'old' and 'new' tie at 0, newest first
+            assertEquals(List.of("self", "hot", "new", "old", "stale"), names(db, "lo-fi test", "up", 10, 0));
+            assertEquals(List.of("hot", "new"), names(db, "lo-fi test", null, 2, 1));
             assertEquals(List.of(), names(db, "unknown test", null, 10, 0));
         }
     }

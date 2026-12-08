@@ -241,7 +241,7 @@ import TrackRows from '@/components/TrackRows.vue'
 import { resolveCoverURL } from '@/utils/display.js'
 import { fetchArtist, fetchArtistPieces, setArtistFavorite } from '@/utils/artist.js'
 import { arrangeByAlbum, fetchAlbumPieces, fetchArtistAlbums } from '@/utils/albums.js'
-import { arrangeAlbum, fetchAlbumTracklist } from '@/utils/albumOrder.js'
+import { arrangeAlbum } from '@/utils/albumOrder.js'
 import { useMusicStore } from '@/stores/music.js'
 import { useUserStore } from '@/stores/user.js'
 import { useNotificationStore } from '@/stores/notification.js'
@@ -250,7 +250,7 @@ import { useNotificationStore } from '@/stores/notification.js'
 // the artist's creator (canEdit) can change its picture and banner. Songs come from GET /api/artists/{id}/music-pieces,
 // most played first, and play on their own, like My uploads. Add music opens Upload with this artist already picked.
 // Albums (GET /api/artists/{id}/albums) each get their own section with their songs from GET /api/albums/{id}/music-pieces,
-// in tracklist order with a divider per disc (see utils/albumOrder.js), else most played first; songs with no `album` are singles, whose uploader can change their cover here. Signed-in users
+// numbered songs in tracklist order with a divider per disc (see utils/albumOrder.js), then the rest most played; songs with no `album` are singles, whose uploader can change their cover here. Signed-in users
 // can make albums and put their own songs on them
 const route = useRoute()
 const userStore = useUserStore()
@@ -353,24 +353,14 @@ function toggleAll() {
   else arranged.value.albums.forEach((section) => folded.add(albumKey(section)))
 }
 const editDialog = ref(null)
-// albumId → the album's tracklist from the catalog, or null when it has none
-const tracklists = reactive({})
 const arranged = computed(() => {
   const { albums: sections, singles } = arrangeByAlbum(albums.items, albumPieces, songs.items)
-  return { albums: sections.map((section) => ({ ...section, order: arrangeAlbum(section.pieces, tracklists[section.album.albumId]) })), singles }
+  return { albums: sections.map((section) => ({ ...section, order: arrangeAlbum(section.pieces) })), singles }
 })
 
 function albumRowsLabel(section, group) {
   const name = group.label ? `${section.album.albumName}, ${group.label}` : section.album.albumName
   return `${name} by ${artist.value.artistName}, ${section.order.inOrder ? 'in album order' : 'most played first'}`
-}
-
-// Only while the backend sends no track numbers; once it does, arrangeAlbum uses those
-async function loadTracklist(album, pieces) {
-  if (pieces.some((piece) => typeof piece.trackNumber === 'number')) return
-  const current = artist.value
-  const tracks = await fetchAlbumTracklist(current.artistName, album.albumName)
-  if (artist.value === current) tracklists[album.albumId] = tracks
 }
 
 async function loadAlbums() {
@@ -398,7 +388,6 @@ async function loadAlbumPieces(album, cursor = null) {
     if (artist.value !== current || albumPieces[album.albumId] !== entry) return
     entry.items = cursor ? [...entry.items, ...page.musicPieces] : page.musicPieces
     entry.nextCursor = page.nextCursor ?? null
-    if (!cursor && entry.items.length) loadTracklist(album, entry.items)
   } catch (err) {
     if (!err.sessionEnded) entry.error = true
   } finally {

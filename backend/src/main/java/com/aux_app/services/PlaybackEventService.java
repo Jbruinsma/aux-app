@@ -105,7 +105,9 @@ public class PlaybackEventService {
                         row.getIsPublic() == 1,
                         row.getIsFavorite() == 1,
                         true, // Playback history only returns playable pieces
-                        row.getPlayCount()
+                        row.getPlayCount(),
+                        row.getDiscNumber(),
+                        row.getTrackNumber()
                 ),
                 row.getPlaylistId().isEmpty() ? null : row.getPlaylistId(),
                 row.getPlaylistOwnerUsername().isEmpty() ? null : row.getPlaylistOwnerUsername(),
@@ -175,6 +177,8 @@ public class PlaybackEventService {
                 Set.of(LiveEventService.Section.RECENTS, LiveEventService.Section.TOP_ARTISTS)
         ));
         events.publishEvent(new ProfileListeningService.Changed(user.getUserId()));
+        // Friends see the new lastPlayed and lastActiveAt
+        events.publishEvent(new FriendsService.ListeningChanged(user.getUserId()));
         // The player's taste changed, and with it their score with everyone online
         events.publishEvent(LiveEventService.Update.everyoneOnline(Set.of(LiveEventService.Section.MATCHES)));
     }

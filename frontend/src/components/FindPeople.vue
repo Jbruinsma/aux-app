@@ -31,7 +31,7 @@
           :aria-label="`${isFollowing(user) ? 'Unfollow' : 'Follow'} ${user.username}`"
           :disabled="busy.has(user.userId)"
           @click="toggle(user)"
-        >{{ isFollowing(user) ? 'Following' : 'Follow' }}</button>
+        >{{ isFollowing(user) ? 'Following' : user.followsMe ? 'Follow back' : 'Follow' }}</button>
       </li>
     </ul>
     <p v-if="followError" class="error" role="alert">{{ followError }}</p>
@@ -46,9 +46,8 @@ import { resolveCoverURL } from '@/utils/display.js'
 import { setFollowing } from '@/utils/follows.js'
 import { API_BASE_URL } from '@/utils/variables.js'
 
-// Finds people by username (GET /api/core/search, category USERS) and follows them from the result. The search results
-// don't say who the caller already follows ("User search" in ../backend/BACKEND_REQUESTS.md asks for `isFollowing` and
-// `followsMe`); until then everyone starts as "Follow", except the caller's friends, and following twice does nothing
+// Finds people by username (GET /api/core/search, category USERS) and follows them from the result. Each result says
+// whether the caller follows them (`isFollowing`) and they follow the caller (`followsMe`); both ways is a friend
 const props = defineProps({
   // userIds of the caller's friends, already following each other
   friendIds: { type: Array, default: () => [] },
@@ -78,7 +77,7 @@ const statusText = computed(() => {
   return shown.value.length === 1 ? '1 person found.' : `${shown.value.length} people found.`
 })
 
-const isFriendOf = (user) => props.friendIds.includes(user.userId)
+const isFriendOf = (user) => props.friendIds.includes(user.userId) || Boolean(user.isFollowing && user.followsMe)
 const isFollowing = (user) => chosen[user.userId] ?? Boolean(user.isFollowing)
 
 async function search(text) {

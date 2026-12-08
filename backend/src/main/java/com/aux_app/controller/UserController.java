@@ -46,6 +46,7 @@ import com.aux_app.repository.UserRepository;
 import com.aux_app.services.FollowListService;
 import com.aux_app.services.FollowService;
 import com.aux_app.services.FriendsService;
+import com.aux_app.services.ListenAlongService;
 import com.aux_app.services.OnboardingService;
 import com.aux_app.services.UploadService;
 import com.aux_app.services.UsernameService;
@@ -75,6 +76,7 @@ public class UserController {
     private final FriendsService friends;
     private final FollowListService followLists;
     private final FollowService followService;
+    private final ListenAlongService listenAlong;
 
     public UserController(
             UserRepository users,
@@ -93,8 +95,10 @@ public class UserController {
             ApplicationEventPublisher events,
             FriendsService friends,
             FollowListService followLists,
-            FollowService followService
+            FollowService followService,
+            ListenAlongService listenAlong
     ) {
+        this.listenAlong = listenAlong;
         this.users = users;
         this.musicPieces = musicPieces;
         this.profileDetails = profileDetails;
@@ -175,6 +179,10 @@ public class UserController {
                     count. They (and the compatibility) are cached per caller for up to 2 minutes, and refreshed as
                     soon as the owner or the caller plays something or changes a favorite, so loading the profile
                     again (say after a follow) is cheap.
+                    `nowPlaying` and `canListenAlong` follow the user's listening privacy (`PUT /api/users/me/listening-privacy`):
+                    `nowPlaying` is null unless their `listeningVisibility` includes the caller, and `canListenAlong` is
+                    true when their `listenAlongAudience` does too. While listening along with someone who isn't a friend,
+                    check `GET /api/users/{username}/now-playing` rather than reloading the profile.
                     Maybe add a `public view` switch in the frontend so the owner can toggle between views (do not make separate API calls).
                     """)
     @ApiResponse(responseCode = "200", description = "OK")
@@ -196,8 +204,34 @@ public class UserController {
         }
 
         ProfileListeningService.Listening sections = listening.get(owner, user);
+        String userId = user == null ? null : user.getUserId();
         return userProfile.withListening(sections.recentPlays(), sections.topArtists(), sections.topAlbums(),
-                sections.favoriteArtists(), sections.compatibility());
+                        sections.favoriteArtists(), sections.compatibility())
+                .withNowPlaying(owner.getPublicId(), listenAlong.nowPlayingFor(owner, userId),
+                        listenAlong.canListenAlong(owner, userId), FriendsService.serverTime());
+    }
+
+    @GetMapping("/{username}/now-playing")
+    @Operation(
+            summary = "Get what a user is playing",
+            description = """
+                    Public; a token is optional. The profile's `nowPlaying`, `canListenAlong` and `serverTime` on their
+                    own, for checking every few seconds while listening along with someone who isn't a friend (friends
+                    come in the `listen-along` event).
+                    """)
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "404", description = "User not found (code USER_NOT_FOUND)")
+    public UserNowPlaying getNowPlaying(
+            @Parameter(description = "Username", example = "getty") @PathVariable String username,
+            @OptionalCurrentUser UserEntity user
+    ) {
+        UserEntity owner = users.findByUsernameIgnoreCase(username);
+        if (owner == null) {
+            throw new AuxException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found", "username");
+        }
+        String userId = user == null ? null : user.getUserId();
+        return new UserNowPlaying(listenAlong.nowPlayingFor(owner, userId), listenAlong.canListenAlong(owner, userId),
+                FriendsService.serverTime());
     }
 
     @GetMapping("/{username}/music-pieces")
@@ -296,6 +330,12 @@ public class UserController {
         // MATCHES: they can be matched again. NOTIFICATIONS: a NEW_FOLLOWER from them loses followingBack
         events.publishEvent(new LiveEventService.Update(Set.of(user.getUserId()),
                 Set.of(LiveEventService.Section.MATCHES, LiveEventService.Section.NOTIFICATIONS)));
+        // Either of them may have been listening along with the other on the strength of this follow
+        UserEntity target = users.findByUsernameIgnoreCase(username);
+        if (target != null) {
+            listenAlong.recheck(target.getUserId(), ListenAlongService.EndedReason.NOT_FRIENDS);
+            listenAlong.recheck(user.getUserId(), ListenAlongService.EndedReason.NOT_FRIENDS);
+        }
     }
 
     @GetMapping("/settings")
@@ -303,8 +343,8 @@ public class UserController {
             summary = "Get the caller's settings",
             description = """
                     Everything the settings page needs in one call: `email`, `username`, picture and banner URLs,
-                    `profileDetails` and `followsVisibility`. Every `profileDetails` field is null until the user
-                    fills it in.
+                    `profileDetails`, `followsVisibility`, `listeningVisibility` and `listenAlongAudience`. Every
+                    `profileDetails` field is null until the user fills it in.
                     """
     )
     @ApiResponse(responseCode = "200", description = "OK")
@@ -322,8 +362,52 @@ public class UserController {
                 user.getProfilePictureUrl(),
                 user.getBannerUrl(),
                 details,
-                user.getFollowsVisibility()
+                user.getFollowsVisibility(),
+                user.getListeningVisibility(),
+                user.getListenAlongAudience()
         );
+    }
+
+    @PutMapping("/me/listening-privacy")
+    @Operation(
+            summary = "Choose who can see what the caller plays, and who can listen along",
+            description = """
+                    JSON body, either field or both; a missing one keeps its value. Each is one of `EVERYONE`,
+                    `FOLLOWERS` (people who follow the caller), `FOLLOWING` (people the caller follows, even if they
+                    don't follow back), `FRIENDS` (both ways; the default) or `NO_ONE`.
+                    - `listeningVisibility`: who sees the caller's `nowPlaying`, `lastPlayed` and `lastActiveAt` on
+                      `GET /api/users/me/friends`, in the `friends` and `listen-along` events, and on their profile.
+                      Anyone else gets null for them.
+                    - `listenAlongAudience`: who can listen along. Nobody outside `listeningVisibility` can, whatever
+                      this says.
+                    Turning either down ends the listening along of anyone it no longer includes (`endedReason`
+                    `FRIEND_TURNED_OFF`). Returns both saved values.
+                    """)
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "400", description = "Unknown value (code INVALID_FIELD), or unreadable body (code MALFORMED_BODY)")
+    public ListeningPrivacy updateListeningPrivacy(
+            @CurrentUser UserEntity user,
+            @RequestBody ListeningPrivacy update
+    ) {
+        ListeningAudience visibility = update.listeningVisibility() == null ? user.getListeningVisibility()
+                : parseAudience(update.listeningVisibility(), "listeningVisibility");
+        ListeningAudience audience = update.listenAlongAudience() == null ? user.getListenAlongAudience()
+                : parseAudience(update.listenAlongAudience(), "listenAlongAudience");
+        user.setListeningPrivacy(visibility, audience);
+        users.save(user);
+        listenAlong.recheck(user.getUserId(), ListenAlongService.EndedReason.FRIEND_TURNED_OFF);
+        // Friends' rows show the new visibility and canListenAlong
+        events.publishEvent(new FriendsService.ListeningChanged(user.getUserId()));
+        return new ListeningPrivacy(visibility.name(), audience.name());
+    }
+
+    private static ListeningAudience parseAudience(String value, String field) {
+        ListeningAudience audience = ListeningAudience.parse(value);
+        if (audience == null) {
+            throw new AuxException(HttpStatus.BAD_REQUEST, "INVALID_FIELD",
+                    field + " must be EVERYONE, FOLLOWERS, FOLLOWING, FRIENDS or NO_ONE", field);
+        }
+        return audience;
     }
 
     @PutMapping("/me/follows-visibility")
@@ -369,7 +453,11 @@ public class UserController {
                     `lastPlayed`), friends who've played nothing last, then by username. Only public pieces are ever
                     shown, so a friend playing a private piece looks paused. The order follows live state, so a friend
                     can move between pages while they're being read.
-                    `nowPlaying` comes from what friends' players report with `PUT /api/users/me/now-playing`.
+                    `nowPlaying` comes from what friends' players report with `PUT /api/users/me/now-playing`; the
+                    position is `serverTime` minus `nowPlaying.at`, both to the millisecond, so a phone's clock being
+                    off doesn't matter. A friend whose `listeningVisibility` is `NO_ONE` shows null `nowPlaying`,
+                    `lastPlayed` and `lastActiveAt`; `canListenAlong` is false when their `listenAlongAudience` leaves
+                    the caller out. Changes after this arrive as `friends` events on `GET /api/users/me/events`.
                     """)
     @ApiResponse(responseCode = "200", description = "OK; `friends` is empty if the caller has none")
     @ApiResponse(responseCode = "400", description = "limit outside 1 to 50 (code INVALID_LIMIT) or negative offset (code INVALID_OFFSET)")
@@ -397,12 +485,46 @@ public class UserController {
                     streams ahead of time. It lasts until the piece would end at that position (plus 30 seconds), the
                     next report, or the caller going offline (no open `GET /me/events` stream).
                     `isPlaying: false` clears it, and so does a private or unknown piece, without an error.
+                    `positionSeconds` may have a fraction; it's kept to the millisecond.
+                    While the caller is listening along with someone, reports of what that user is playing (or just
+                    played) keep it going; playing any other piece ends it (`endedReason` `STOPPED`). Pauses never do.
                     """)
     @ApiResponse(responseCode = "204", description = "Saved")
     @ApiResponse(responseCode = "400", description = "Missing or bad field (code INVALID_FIELD)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateNowPlaying(@CurrentUser UserEntity user, @Valid @RequestBody NowPlayingUpdate update) {
+        listenAlong.onReport(user.getUserId(), update.musicPieceId(), update.isPlaying());
         friends.updateNowPlaying(user, update.musicPieceId(), update.positionSeconds(), update.isPlaying());
+    }
+
+    @PutMapping("/me/listen-along")
+    @Operation(
+            summary = "Start listening along with someone",
+            description = """
+                    JSON body: `username`. Replaces any earlier listening along of the caller. The caller must be in
+                    the user's `listeningVisibility` and `listenAlongAudience` (both `FRIENDS` by default; with
+                    `EVERYONE` it works from their profile without following them). Returns the same body as the
+                    `listen-along` event of `GET /api/users/me/events`, which then follows every change (new piece,
+                    pause, resume, seek) until it ends: on `DELETE /api/users/me/listen-along`, when the caller plays
+                    something else (`PUT /api/users/me/now-playing`), when the user's privacy or a follow change
+                    leaves the caller out, or when the caller stays offline (no open event stream) for about 30
+                    seconds. The user gets a `listeners` event.
+                    """)
+    @ApiResponse(responseCode = "200", description = "Listening along")
+    @ApiResponse(responseCode = "400", description = "Missing `username` (code INVALID_FIELD)")
+    @ApiResponse(responseCode = "403", description = "A friend whose privacy leaves the caller out (code LISTEN_ALONG_OFF)")
+    @ApiResponse(responseCode = "404", description = "No such user, the caller themselves, or someone who isn't a friend and whose privacy leaves the caller out (code FRIEND_NOT_FOUND)")
+    @ApiResponse(responseCode = "409", description = "They're already listening along with the caller, directly or through others (code LISTENING_ALONG_WITH_YOU)")
+    public ListenAlong startListenAlong(@CurrentUser UserEntity user, @Valid @RequestBody ListenAlongStart start) {
+        return listenAlong.start(user, start.username());
+    }
+
+    @DeleteMapping("/me/listen-along")
+    @Operation(summary = "Stop listening along", description = "Ends the caller's listening along (`endedReason` `STOPPED`). Does nothing if there's none.")
+    @ApiResponse(responseCode = "204", description = "Stopped")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void stopListenAlong(@CurrentUser UserEntity user) {
+        listenAlong.stop(user.getUserId());
     }
 
     @PutMapping(value = "/me/profile-picture", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -608,6 +730,9 @@ public class UserController {
                     | `uploads` | `UploadedMusicPiecesResponse` | `GET /api/music-pieces` |
                     | `notifications` | `NotificationPage`, first page | `GET /api/notifications` |
                     | `matches` | `MatchesResponse` | stream only |
+                    | `listen-along` | `ListenAlong` | `PUT /api/users/me/listen-along` |
+                    | `listeners` | `Listeners` | stream only |
+                    | `friends` | `Friend`, one changed friend | a row of `GET /api/users/me/friends` |
 
                     - `recents`: up to 20 distinct pieces from plays recorded with
                       `POST /api/music-pieces/{musicPieceId}/plays`, most recently played first. A piece played several
@@ -632,6 +757,15 @@ public class UserController {
                       artist, scores shift and the event is sent again within about a minute (batched, not per play).
                       It's sent right away after the caller follows or unfollows someone. Empty when the
                       caller has no plays or favorites. How the score works: `docs/compatibility.html`.
+                    - `listen-along`: who the caller is listening along with and what they're playing (position:
+                      `serverTime` minus `nowPlaying.at`). Sent whenever that changes: new piece, pause, resume, seek, or
+                      them going offline (`nowPlaying` null: pause and wait). When it ends, one event with `username`
+                      null and `endedReason` (`STOPPED`, `FRIEND_TURNED_OFF`, `NOT_FRIENDS` or `OFFLINE`); one that ends
+                      while the caller is offline arrives in the next snapshot. Otherwise `endedReason` is null.
+                    - `listeners`: who's listening along with the caller, earliest first. Empty when nobody is.
+                    - `friends`: not in the snapshot. A friend whose row changed (started, paused or finished a piece,
+                      a play was counted, came online or went offline, changed their listening privacy), as the caller
+                      sees them. Replace that friend's row; keep the friends list's order rules.
 
                     **Wire format.** Each event is an `event:` line, a `data:` line, then a blank line. There is no space
                     after the colon (the SSE format allows one, so strip one if present). No `id:` or `retry:` lines.

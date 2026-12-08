@@ -78,7 +78,7 @@
               >Stop Listening Along</button>
               <p v-else-if="along.isListeningToYou(profile)" class="along-note">{{ profile.username }} is listening along with you.</p>
               <button
-                v-else-if="profile.canListenAlong !== false"
+                v-else-if="profile.canListenAlong"
                 type="button"
                 class="btn primary action"
                 :aria-label="`Listen Along with ${profile.username}`"
@@ -252,7 +252,6 @@ import { isFriend, setFollowing } from '@/utils/follows.js'
 import { fetchUploads, fetchUserUploads, groupByArtist } from '@/utils/music.js'
 import { useMusicStore } from '@/stores/music.js'
 import { useListenAlongStore } from '@/stores/listenAlong.js'
-import { clockOffset } from '@/utils/friends.js'
 
 const route = useRoute()
 const userStore = useUserStore()
@@ -307,9 +306,8 @@ async function loadProfile() {
   }
 }
 
-// What they're playing right now (`nowPlaying`, { musicPiece, at }), when their privacy lets the caller see it. Anyone who
-// can see it can Listen Along from here, followed or not, unless `canListenAlong` says otherwise ("Listen Along from a
-// profile" in ../backend/BACKEND_REQUESTS.md; until the backend sends these, nothing shows)
+// What they're playing right now (`nowPlaying`, { musicPiece, at }), when their privacy lets the caller see it. Listen
+// Along shows when `canListenAlong`, followed or not
 const listening = computed(() => {
   const p = profile.value
   if (!p || p.isMe || !loggedIn.value) return null
@@ -319,16 +317,27 @@ const alongHere = computed(() => Boolean(profile.value) && along.friend?.usernam
 
 function startAlong() {
   const p = profile.value
-  along.start({ userId: p.userId ?? p.username, username: p.username, pfpUrl: p.pfpUrl, nowPlaying: p.nowPlaying }, clockOffset(p), { fromProfile: true })
+  along.start({ userId: p.userId, username: p.username, pfpUrl: p.pfpUrl })
 }
 
-// While the page is open, what they're playing is asked for again every so often, so the button follows the music. Only
-// once the backend sends the field at all
+// While the page is open, what they're playing is asked for again every so often (GET /api/users/{username}/now-playing),
+// so the button follows the music
 const NOW_PLAYING_REFRESH_MS = 15_000
 let nowTimer = null
+async function refreshNowPlaying() {
+  const requested = username.value
+  try {
+    const data = await fetchAPI(`${API_BASE_URL}/api/users/${encodeURIComponent(requested)}/now-playing`, { notifyOnError: false })
+    if (requested === username.value && profile.value) {
+      profile.value = { ...profile.value, nowPlaying: data?.nowPlaying ?? null, canListenAlong: Boolean(data?.canListenAlong) }
+    }
+  } catch {
+    // The page keeps what it has
+  }
+}
 onMounted(() => {
   nowTimer = setInterval(() => {
-    if (document.visibilityState === 'visible' && status.value === 'ready' && profile.value && 'nowPlaying' in profile.value && !profile.value.isMe) refreshProfile()
+    if (document.visibilityState === 'visible' && status.value === 'ready' && loggedIn.value && profile.value && !profile.value.isMe) refreshNowPlaying()
   }, NOW_PLAYING_REFRESH_MS)
 })
 onBeforeUnmount(() => clearInterval(nowTimer))

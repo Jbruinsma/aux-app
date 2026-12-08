@@ -22,7 +22,7 @@ import java.util.List;
 class TopPiecesQueryTest {
 
     @Test
-    void ranksRecentPublicPlaysByOthers(@TempDir Path dir) throws Exception {
+    void ranksRecentPublicPlays(@TempDir Path dir) throws Exception {
         String url = "jdbc:sqlite:" + dir.resolve("test.db");
         Flyway.configure().dataSource(url, null, null).load().migrate();
 
@@ -34,12 +34,12 @@ class TopPiecesQueryTest {
                     + "VALUES ('one', 'up', 'A', 'x', 1, 'm_one', 'one'), ('two', 'up', 'A', 'x', 1, 'm_two', 'two'), "
                     + "('old', 'up', 'A', 'x', 1, 'm_old', 'old'), ('priv', 'up', 'A', 'x', 0, 'm_priv', 'priv'), "
                     + "('self', 'up', 'A', 'x', 1, 'm_self', 'self')");
-            // since = 1000. 'two' has 2 plays (one as seeded text), 'one' has 1; the rest must not show up:
-            // 'old' is before the window, 'priv' is private, 'self' is only played by its uploader.
+            // since = 1000. 'self' has 3 plays, all by its uploader (they count), 'two' has 2 (one as seeded text),
+            // 'one' has 1; 'old' is before the window and 'priv' is private, so they must not show up.
             exec(db, "INSERT INTO play_events (play_event_id, user_id, music_piece_id, played_at, listen_duration_seconds) VALUES "
                     + "('e1', 'fan', 'one', 2000, 60), ('e2', 'fan', 'two', 2000, 60), "
                     + "('e3', 'fan', 'two', '2026-01-01 00:00:00', 60), ('e4', 'fan', 'old', 500, 60), "
-                    + "('e5', 'fan', 'priv', 2000, 60), ('e6', 'up', 'self', 2000, 60), ('e7', 'up', 'self', 2000, 60)");
+                    + "('e5', 'fan', 'priv', 2000, 60), ('e6', 'up', 'self', 2000, 60), ('e7', 'up', 'self', 2000, 60), ('e8', 'up', 'self', 2000, 60)");
 
             String sql = PlayEventRepository.class.getMethod("findTopPieces", long.class, int.class)
                     .getAnnotation(Query.class).value();
@@ -53,7 +53,7 @@ class TopPiecesQueryTest {
                                 + result.getString("uploaderUsername"));
                     }
                 }
-                assertEquals(List.of("m_two 2 up", "m_one 1 up"), rows);
+                assertEquals(List.of("m_self 3 up", "m_two 2 up", "m_one 1 up"), rows);
             }
         }
     }

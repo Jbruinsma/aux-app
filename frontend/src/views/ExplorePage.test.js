@@ -186,3 +186,22 @@ it('searches artists first, then people, music and playlists, with artists from 
   expect(fetchAPI.mock.calls.at(-1)[0]).toContain('category=USERS')
   expect(wrapper.get('.person-name').text()).toBe('tamefan')
 })
+
+it('lists every artist A to Z, a page at a time', async () => {
+  const artist = (n) => ({ artistId: `a${n}`, artistName: `Artist ${n}`, artistPfpUrl: null })
+  backend({
+    '/api/tags': [],
+    '/api/core/top': [],
+    '/api/artists/all': (url) => (url.includes('cursor=')
+      ? { artists: [artist(3)], nextCursor: null }
+      : { artists: [artist(1), artist(2)], nextCursor: 'QXJ0aXN0IDI' }),
+  })
+  await render()
+  const names = () => section('artists-heading').findAll('.name').map((n) => n.text())
+  expect(names()).toEqual(['Artist 1', 'Artist 2'])
+  await section('artists-heading').get('button.more').trigger('click')
+  await flushPromises()
+  expect(fetchAPI.mock.calls.at(-1)[0]).toBe('/api/artists/all?cursor=QXJ0aXN0IDI')
+  expect(names()).toEqual(['Artist 1', 'Artist 2', 'Artist 3'])
+  expect(section('artists-heading').find('button.more').exists()).toBe(false)
+})

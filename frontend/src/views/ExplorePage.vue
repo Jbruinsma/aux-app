@@ -233,6 +233,33 @@
               </li>
             </ul>
           </section>
+
+          <section class="block" aria-labelledby="artists-heading">
+            <div class="section-head">
+              <div>
+                <h2 id="artists-heading">Every Artist</h2>
+                <p class="meta">Every artist on Aux, A to Z.</p>
+              </div>
+            </div>
+            <EmptyState v-if="directory.error" tone="error" icon="mic" :title="directory.error" />
+            <EmptyState v-else-if="directory.loading && !directory.items.length" tone="loading" icon="mic" title="Loading artists…" />
+            <EmptyState
+              v-else-if="!directory.items.length"
+              icon="mic"
+              title="No artists yet"
+              text="Artists show up here once someone uploads music."
+            />
+            <template v-else>
+              <ArtistGrid :artists="directory.items" />
+              <button
+                v-if="directory.cursor"
+                type="button"
+                class="btn secondary more"
+                :disabled="directory.loading"
+                @click="loadArtists"
+              >{{ directory.loading ? 'Loading…' : 'Show more' }}</button>
+            </template>
+          </section>
         </template>
       </div>
     </main>
@@ -254,6 +281,7 @@ import TrackRows from '@/components/TrackRows.vue'
 import { useMusicStore } from '@/stores/music.js'
 import { useUserStore } from '@/stores/user.js'
 import { fetchAPI } from '@/utils/api.js'
+import { fetchAllArtists } from '@/utils/artist.js'
 import { coverColor } from '@/utils/coverColor.js'
 import { fetchDiscover } from '@/utils/discover.js'
 import { resolveCoverURL } from '@/utils/display.js'
@@ -336,7 +364,24 @@ async function loadTileArtists() {
   })
 }
 
+// Every artist: GET /api/artists/all, a page of 50 at a time
+const directory = reactive({ items: [], cursor: null, loading: true, error: '' })
+
+async function loadArtists() {
+  directory.loading = true
+  try {
+    const page = await fetchAllArtists(directory.cursor)
+    directory.items = [...directory.items, ...(page?.artists ?? [])]
+    directory.cursor = page?.nextCursor ?? null
+  } catch (err) {
+    if (!err.sessionEnded) directory.error = "We couldn't load the artists."
+  } finally {
+    directory.loading = false
+  }
+}
+
 onMounted(async () => {
+  loadArtists()
   load(top, fetchTopPieces, "this week's top songs")
   await load(tags, fetchTopTags, 'genres and moods', (items) => items.slice(0, TAG_COUNT))
   if (tags.items.length) loadTileArtists()

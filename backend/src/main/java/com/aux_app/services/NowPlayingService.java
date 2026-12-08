@@ -6,7 +6,9 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 // What each user is listening to right now, as their player last reported it (PUT /api/users/me/now-playing).
@@ -23,8 +25,14 @@ public class NowPlayingService {
 
     public record Listening(String publicMusicPieceId, Instant startedAt, Instant endsAt) {}
 
+    // The last report and the piece before it, kept after the piece stops: for lastActiveAt, and so listening along
+    // isn't ended by a listener's report that crossed the host's switch to the next piece (ListenAlongService)
+    private record Activity(Instant lastReportAt, Instant lastEndsAt, String piece, @Nullable String previousPiece) {}
+
     // internal user id -> what they're playing
     private final Map<String, Listening> listening = new ConcurrentHashMap<>();
+    // ponytail: one small entry per user who reported since the last restart; prune if that ever matters
+    private final Map<String, Activity> activity = new ConcurrentHashMap<>();
     private final Clock clock;
 
     public NowPlayingService() {
@@ -35,19 +43,27 @@ public class NowPlayingService {
         this.clock = clock;
     }
 
-    // `positionSeconds` is how far into the piece the player is, so a seek or a resume moves the start time
-    public void update(String userId, MusicPieceEntity piece, int positionSeconds, boolean isPlaying) {
+    // `positionSeconds` is how far into the piece the player is, so a seek or a resume moves the start time. Kept to
+    // the millisecond, so a listener lines up with the host to within network delay
+    public void update(String userId, MusicPieceEntity piece, double positionSeconds, boolean isPlaying) {
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        long lengthMillis = piece.getDurationSeconds() == null ? 0 : piece.getDurationSeconds() * 1000L;
+        long positionMillis = Math.clamp(Math.round(positionSeconds * 1000), 0, lengthMillis);
+        Instant naturalEnd = now.plusMillis(lengthMillis - positionMillis);
+        activity.compute(userId, (id, last) -> {
+            String previous = last == null ? null
+                    : last.piece().equals(piece.getPublicId()) ? last.previousPiece() : last.piece();
+            return new Activity(now, isPlaying ? naturalEnd : now, piece.getPublicId(), previous);
+        });
+
         if (!isPlaying || !Boolean.TRUE.equals(piece.getIsPublic())) {
             listening.remove(userId);
             return;
         }
-        Instant now = clock.instant();
-        int length = piece.getDurationSeconds() == null ? 0 : piece.getDurationSeconds();
-        int position = Math.clamp(positionSeconds, 0, length);
         listening.put(userId, new Listening(
                 piece.getPublicId(),
-                now.minusSeconds(position),
-                now.plusSeconds(length - position + END_SLACK_SECONDS)
+                now.minusMillis(positionMillis),
+                naturalEnd.plusSeconds(END_SLACK_SECONDS)
         ));
     }
 
@@ -64,5 +80,22 @@ public class NowPlayingService {
             return null;
         }
         return entry;
+    }
+
+    // When their piece ended (or will, capped at now) or their player last reported, whichever is later. Null if
+    // they haven't reported since the last restart
+    public @Nullable Instant lastActiveAt(String userId) {
+        Activity last = activity.get(userId);
+        if (last == null) return null;
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        Instant ended = last.lastEndsAt().isAfter(now) ? now : last.lastEndsAt();
+        return ended.isAfter(last.lastReportAt()) ? ended : last.lastReportAt();
+    }
+
+    // Public ids of the last piece they reported and the one before it, private pieces too
+    public Set<String> recentPieces(String userId) {
+        Activity last = activity.get(userId);
+        if (last == null) return Set.of();
+        return last.previousPiece() == null ? Set.of(last.piece()) : Set.of(last.piece(), last.previousPiece());
     }
 }

@@ -5,17 +5,13 @@ import { API_BASE_URL } from '@/utils/variables.js'
 export const FRIENDS_PAGE = 20
 // The most the endpoint returns at once
 const MAX_PAGE = 50
-// The events stream has nothing for friends, so the page asks again this often while it's open: a friend who starts a
-// song shows as listening within a few seconds. One request each time, out of 120 a minute
-export const REFRESH_MS = 5_000
-
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-// FriendsResponse: { totalResults, friends: [Friend] }, online friends first, then by latest listen. Friend:
-// { userId, username, pfpUrl, isOnline, nowPlaying, lastPlayed }, where each listen is { musicPiece, at } or null.
-// `serverTime` comes along once the backend sends it ("Listening along" in ../backend/BACKEND_REQUESTS.md)
+// FriendsResponse: { totalResults, serverTime, friends: [Friend] }, online friends first, then by latest listen. Friend:
+// { userId, username, pfpUrl, isOnline, nowPlaying, lastPlayed, canListenAlong, lastActiveAt }, where each listen is
+// { musicPiece, at } or null
 export function fetchFriends({ limit = FRIENDS_PAGE, offset = 0 } = {}) {
   const query = new URLSearchParams({ limit: String(limit), offset: String(offset) })
   return fetchAPI(`${API_BASE_URL}/api/users/me/friends?${query}`, { notifyOnError: false })
@@ -43,7 +39,7 @@ export function uniqueFriends(friends) {
   return friends.filter((friend) => !seen.has(friend.userId) && seen.add(friend.userId))
 }
 
-// Milliseconds the server's clock is ahead of ours, from `serverTime` once the backend sends it; 0 until then
+// Milliseconds the server's clock is ahead of ours, from a response's `serverTime`; 0 without one
 export function clockOffset(response, receivedAt = Date.now()) {
   const server = Date.parse(response?.serverTime ?? '')
   return Number.isFinite(server) ? server - receivedAt : 0
@@ -77,37 +73,19 @@ export function playedAway(isoDate, now = Date.now()) {
   return durationWords(elapsed) ?? 'Just now'
 }
 
-// `lastPlayed.at` is when their last *counted* play was recorded, and a play only counts once enough of the song has
-// played. A friend who just stopped a song they only half-heard would read as away for weeks. So when the list is read
-// and a friend who was playing isn't any more, remember that moment: it's when they were last active, if it's later
-// than their last counted play. Kept across page visits; a friend who stopped before the page opened has no such moment
-// and keeps what the server says ("Friends' last active time" in ../backend/BACKEND_REQUESTS.md)
-const playing = new Set()
-const stoppedAt = new Map()
-
-export function noteListening(friends, now = Date.now()) {
-  for (const friend of friends) {
-    if (friend.nowPlaying) {
-      playing.add(friend.userId)
-      stoppedAt.delete(friend.userId)
-    } else if (playing.delete(friend.userId)) {
-      stoppedAt.set(friend.userId, now)
-    }
-  }
-}
-
-export function forgetListening() {
-  playing.clear()
-  stoppedAt.clear()
-}
-
-// When a friend was last active, as an ISO time: the latest of what the server says (`lastActiveAt`, once it sends it),
-// their last counted play, and the moment they were seen stopping
+// When a friend was last active, as an ISO time. The server's `lastActiveAt` already counts their last counted play
 export function lastActiveAt(friend) {
-  const times = [Date.parse(friend.lastActiveAt ?? ''), Date.parse(friend.lastPlayed?.at ?? ''), stoppedAt.get(friend.userId)]
-  const latest = Math.max(...times.filter(Number.isFinite), -Infinity)
-  if (latest === -Infinity) return undefined
-  return latest === times[1] ? friend.lastPlayed.at : new Date(latest).toISOString()
+  return friend.lastActiveAt ?? friend.lastPlayed?.at ?? undefined
+}
+
+const latestListen = (friend) => Date.parse((friend.nowPlaying ?? friend.lastPlayed)?.at ?? '') || -Infinity
+
+// The server's order, for a list with a row replaced by the `friends` event: online first, then the latest listen
+// (playing now or last played), friends with none last, then username
+export function sortFriends(friends) {
+  return [...friends].sort((a, b) => Number(b.isOnline) - Number(a.isOnline)
+    || latestListen(b) - latestListen(a)
+    || a.username.localeCompare(b.username, undefined, { sensitivity: 'base' }))
 }
 
 // The line under a friend's name: "Listening Now", "Online", or when they last played

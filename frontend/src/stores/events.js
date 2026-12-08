@@ -15,6 +15,8 @@ const FIELDS = {
   notifications: 'notifications',
   matches: 'matches',
   listeners: 'listeners',
+  'listen-along': 'listenAlong',
+  friends: 'friendChange',
 }
 const FIRST_RETRY_MS = 1000
 const MAX_RETRY_MS = 30_000
@@ -28,10 +30,13 @@ export const useEventsStore = defineStore('events', () => {
   const uploads = ref(null)
   const notifications = ref(null)
   const matches = ref(null)
-  // { listeners: [{ userId, username, pfpUrl }] }: who is listening along with you. Null until the backend sends the event
-  // ("`listeners` event" in ../backend/BACKEND_REQUESTS.md)
+  // { listeners: [{ userId, username, pfpUrl }] }: who is listening along with you, earliest first
   const listeners = ref(null)
-  const fields = { invites, recents, topArtists, library, uploads, notifications, matches, listeners }
+  // ListenAlong: who you're listening along with and what they're playing (stores/listenAlong.js)
+  const listenAlong = ref(null)
+  // The last Friend whose row changed. Not in the snapshot: only sent when a friend changes
+  const friendChange = ref(null)
+  const fields = { invites, recents, topArtists, library, uploads, notifications, matches, listeners, listenAlong, friendChange }
 
   // idle (logged out) | connecting | open | error (couldn't connect; still retrying)
   const status = ref('idle')
@@ -165,5 +170,5 @@ export const useEventsStore = defineStore('events', () => {
     connect()
   }
 
-  return { invites, recents, topArtists, library, uploads, notifications, matches, listeners, status, connect, disconnect, restart }
+  return { invites, recents, topArtists, library, uploads, notifications, matches, listeners, listenAlong, friendChange, status, connect, disconnect, restart }
 })

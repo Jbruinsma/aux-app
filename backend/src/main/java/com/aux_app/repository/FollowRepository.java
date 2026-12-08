@@ -42,6 +42,14 @@ public interface FollowRepository extends JpaRepository<FollowEntity, FollowId> 
     @Query(value = "SELECT following_user_id FROM follows WHERE follower_user_id = :followerUserId", nativeQuery = true)
     List<String> findFollowingIds(@Param("followerUserId") String followerUserId);
 
+    // Internal ids of the user's friends (they follow each other), onboarded or not
+    @Query(value = """
+            SELECT f.following_user_id FROM follows f
+            JOIN follows back ON back.follower_user_id = f.following_user_id AND back.following_user_id = f.follower_user_id
+            WHERE f.follower_user_id = :userId
+            """, nativeQuery = true)
+    List<String> findFriendIds(@Param("userId") String userId);
+
     // The caller's friends: users they follow who follow them back and have finished onboarding, in no particular
     // order (the controller sorts them with live data). Each has their latest play of a public piece, so a private
     // upload or a piece made private since never shows; musicPieceId is '' and playedAt 0 when there's none ('' not
@@ -68,7 +76,8 @@ public interface FollowRepository extends JpaRepository<FollowEntity, FollowId> 
             )
             SELECT u.user_id AS internalUserId, u.public_id AS userId, u.username AS username,
                    u.profile_picture_url AS pfpUrl,
-                   COALESCE(l.public_id, '') AS musicPieceId, COALESCE(l.played_millis, 0) AS playedAt
+                   COALESCE(l.public_id, '') AS musicPieceId, COALESCE(l.played_millis, 0) AS playedAt,
+                   u.listening_visibility AS listeningVisibility, u.listen_along_audience AS listenAlongAudience
             FROM friends fr
             JOIN users u ON u.user_id = fr.user_id AND u.onboarding_step = 'DONE'
             LEFT JOIN latest l ON l.user_id = u.user_id AND l.rn = 1
@@ -164,5 +173,7 @@ public interface FollowRepository extends JpaRepository<FollowEntity, FollowId> 
         String getPfpUrl();
         String getMusicPieceId(); // public id; '' when they've played nothing public
         Long getPlayedAt(); // epoch millis; 0 when getMusicPieceId() is ''
+        String getListeningVisibility(); // ListeningAudience
+        String getListenAlongAudience();
     }
 }

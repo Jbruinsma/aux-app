@@ -98,7 +98,9 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
                 Integer.valueOf(1).equals(row.getIsPublic()),
                 Integer.valueOf(1).equals(row.getIsFavorite()),
                 true,
-                row.getPlayCount());
+                row.getPlayCount(),
+                row.getDiscNumber(),
+                row.getTrackNumber());
     }
 
     // Shared by findOverviewRows and findUploadRows; `userId` is for isFavorite. Append the WHERE clause
@@ -110,6 +112,7 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
                    CAST(mp.is_public AS INTEGER) AS isPublic, (uft.user_id IS NOT NULL) AS isFavorite,
                    al.public_id AS albumId, al.album_name AS albumName,
                    CAST(mp.uses_album_cover AS INTEGER) AS usesAlbumCover,
+                   mp.disc_number AS discNumber, mp.track_number AS trackNumber,
             """ + TagRepository.PIECE_TAGS + """
              AS tags
             FROM music_pieces mp
@@ -142,8 +145,8 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
                                                     @Param("limit") int limit, @Param("offset") int offset);
 
     // Public pieces carrying `tag` (already normalized, so an exact match), for anyone: the caller's own private pieces
-    // are left out too. Most played since `since` (epoch millis) first, newest as the tie-break. An uploader's plays of
-    // their own piece don't count. `userId` (may be null) is only for isFavorite.
+    // are left out too. Most played since `since` (epoch millis) first, newest as the tie-break, counting uploaders'
+    // plays of their own pieces. `userId` (may be null) is only for isFavorite.
     default List<MusicPieceOverview> findTagPieces(String tag, long since, String userId, int limit, int offset) {
         return findTagPieceRows(tag, since, userId, limit, offset).stream().map(MusicPieceRepository::toOverview).toList();
     }
@@ -155,7 +158,7 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
             -- Counted per piece through idx_play_events_music_piece_played_at, like findArtistPieceRows.
             -- played_at is millis when the app writes it, text in seeded rows, so both are read
             ORDER BY (SELECT COUNT(*) FROM play_events pe
-                      WHERE pe.music_piece_id = mp.music_piece_id AND pe.user_id <> mp.uploader_user_id
+                      WHERE pe.music_piece_id = mp.music_piece_id
                         AND (CASE typeof(pe.played_at) WHEN 'integer' THEN pe.played_at
                              ELSE unixepoch(pe.played_at) * 1000 END) >= :since) DESC,
                      mp.created_at DESC, mp.music_piece_id
@@ -256,14 +259,15 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
         return albumId == null ? null : new AlbumSummary(albumId, albumName);
     }
 
-    // Pieces in the album (internal id) that `userId` can play on their own, ordered like findArtistPieces
+    // Pieces in the album (internal id) that `userId` can play on their own, in tracklist order (disc, then track),
+    // then the pieces without a track number ordered like findArtistPieces
     default List<MusicPieceOverview> findAlbumPieces(String albumId, String userId, int limit, int offset) {
         return findAlbumPieceRows(albumId, userId, limit, offset).stream().map(MusicPieceRepository::toOverview).toList();
     }
 
     @Query(value = OVERVIEW_COLUMNS + """
             WHERE mp.album_id = :albumId AND (mp.is_public = 1 OR mp.uploader_user_id = :userId)
-            ORDER BY playCount DESC,
+            ORDER BY mp.track_number IS NULL, mp.disc_number, mp.track_number, playCount DESC,
                      mp.created_at DESC, mp.music_piece_id
             LIMIT :limit OFFSET :offset
             """, nativeQuery = true)
@@ -272,7 +276,12 @@ public interface MusicPieceRepository extends JpaRepository<MusicPieceEntity, St
 
     boolean existsByCoverUrl(String coverUrl);
 
+    // Every piece in the album (internal id), oldest first
+    List<MusicPieceEntity> findByAlbumIdOrderByCreatedAt(String albumId);
+
     interface MusicPieceOverviewRow extends MusicPieceSearchRow {
+        Integer getDiscNumber(); // null when unknown
+        Integer getTrackNumber();
         String getAlbumId();
         String getAlbumName();
         Integer getUsesAlbumCover(); // SQLite has no boolean type: 1 or 0
