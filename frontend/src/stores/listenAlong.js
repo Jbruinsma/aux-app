@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
+import { useEventsStore } from '@/stores/events.js'
 import { useMusicStore } from '@/stores/music.js'
 import { useNotificationStore } from '@/stores/notification.js'
 import { fetchAPI } from '@/utils/api.js'
@@ -28,16 +29,28 @@ export const useListenAlongStore = defineStore('listenAlong', () => {
   let timer = null
   let checking = false
 
+  // Whether this person is listening along with the caller right now (the `listeners` event). Two people can't listen
+  // along with each other: they'd each wait on the other forever. Matches by id or, from a profile, by username
+  function isListeningToYou(person) {
+    const listeners = useEventsStore().listeners?.listeners ?? []
+    return listeners.some((l) => l.userId === person?.userId || l.username === person?.username)
+  }
+
   // `offset`: clockOffset() of the response `target` came in. `target` is a Friend, or someone from their profile
   // ({ userId, username, pfpUrl, nowPlaying }) with `fromProfile`: not a friend, so they aren't in the friends list and
   // are checked on their profile instead ("Listen Along from a profile" in ../backend/BACKEND_REQUESTS.md)
   async function start(target, offset = 0, { fromProfile = false } = {}) {
+    if (isListeningToYou(target)) {
+      notify().neutral(`${target.username} is listening along with you, so you can't listen along with them.`)
+      return false
+    }
     stop({ quiet: true })
     friend.value = fromProfile ? { ...target, fromProfile: true } : target
     friendWasPlaying = false
     await follow(target.nowPlaying, offset)
     if (friend.value?.userId !== target.userId) return
     timer = setInterval(check, ALONG_CHECK_MS)
+    return true
   }
 
   function stop({ quiet = false } = {}) {
@@ -124,5 +137,5 @@ export const useListenAlongStore = defineStore('listenAlong', () => {
     },
   )
 
-  return { friend, start, stop, check }
+  return { friend, start, stop, check, isListeningToYou }
 })

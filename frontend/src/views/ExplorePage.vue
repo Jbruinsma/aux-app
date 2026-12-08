@@ -25,7 +25,7 @@
               type="search"
               autocomplete="off"
               maxlength="200"
-              placeholder="Search people, music and playlists"
+              placeholder="Search artists, people, music and playlists"
             />
           </form>
           <button v-if="searching" type="button" class="cancel" @click="cancelSearch">Cancel</button>
@@ -61,7 +61,12 @@
           <template v-else>
             <p class="meta count" aria-live="polite">{{ resultCount }}</p>
 
-            <ul v-if="category === 'USERS'" class="people">
+            <template v-if="category === 'ARTISTS'">
+              <ArtistGrid :artists="search.results" />
+              <p v-if="search.results.length >= ARTIST_SEARCH_LIMIT" class="meta note">Showing the first {{ ARTIST_SEARCH_LIMIT }}. Type more of the name to narrow it down.</p>
+            </template>
+
+            <ul v-else-if="category === 'USERS'" class="people">
               <li v-for="user in search.results" :key="user.userId">
                 <router-link class="person" :to="{ name: 'Profile', params: { username: user.username } }">
                   <img v-if="user.profilePictureUrl" class="person-av" :src="resolveCoverURL(user.profilePictureUrl)" alt="" />
@@ -93,7 +98,7 @@
             <PlaylistGrid v-else class="big-grid" :playlists="search.results" :owner="username" />
 
             <button
-              v-if="search.results.length < search.total"
+              v-if="category !== 'ARTISTS' && search.results.length < search.total"
               type="button"
               class="btn secondary more"
               :disabled="search.loading"
@@ -240,6 +245,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
+import ArtistGrid from '@/components/ArtistGrid.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PlaylistGrid from '@/components/PlaylistGrid.vue'
 import SongCards from '@/components/SongCards.vue'
@@ -253,10 +259,12 @@ import { fetchDiscover } from '@/utils/discover.js'
 import { resolveCoverURL } from '@/utils/display.js'
 import { fetchTagOverview, fetchTopPieces, fetchTopTags, pickTileArtists, tagLabel } from '@/utils/explore.js'
 import { compatibilityLevel, nameSeparator } from '@/utils/matches.js'
+import { ARTIST_SEARCH_LIMIT, searchArtists } from '@/utils/music.js'
 import { STREAM_RETRY, useStreamRow } from '@/utils/streamRow.js'
 import { API_BASE_URL } from '@/utils/variables.js'
 
 const SEARCH_TABS = [
+  { id: 'ARTISTS', label: 'Artists', icon: 'mic' },
   { id: 'USERS', label: 'People', icon: 'users' },
   { id: 'MUSIC', label: 'Music', icon: 'disc' },
   { id: 'PLAYLISTS', label: 'Playlists', icon: 'music' },
@@ -363,7 +371,7 @@ const matches = useStreamRow('matches', 'matches', 'people who hear it too')
 // Search: GET /api/core/search, one category at a time. ?category= picks the tab, e.g. from the Dashboard's empty Saved tab
 const searchText = ref('')
 const searchInput = ref(null)
-const category = ref(SEARCH_TABS.some((tab) => tab.id === route?.query?.category) ? route.query.category : 'USERS')
+const category = ref(SEARCH_TABS.some((tab) => tab.id === route?.query?.category) ? route.query.category : 'ARTISTS')
 const search = reactive({ results: [], total: 0, loading: false, error: '' })
 const trimmedQuery = computed(() => searchText.value.trim())
 const searching = computed(() => trimmedQuery.value.length > 0)
@@ -379,7 +387,10 @@ async function runSearch(offset) {
   search.error = ''
   const params = new URLSearchParams({ category: category.value, query: trimmedQuery.value, limit: PAGE_SIZE, offset })
   try {
-    const page = await fetchAPI(`${API_BASE_URL}/api/core/search?${params}`)
+    // Artists have their own endpoint (GET /api/artists?q=): one page of up to 20, sorted by name, with no count
+    const page = category.value === 'ARTISTS'
+      ? await searchArtists(trimmedQuery.value).then((artists) => ({ results: artists ?? [], totalResults: (artists ?? []).length }))
+      : await fetchAPI(`${API_BASE_URL}/api/core/search?${params}`)
     if (id !== requestId) return
     search.results = offset === 0 ? page.results : [...search.results, ...page.results]
     search.total = page.totalResults
@@ -460,6 +471,7 @@ h2 { font: 700 20px/28px var(--font-sans); margin: 0; }
 .tab.active { border-bottom-color: var(--primary); color: var(--link); }
 .tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .count { margin: calc(var(--space-3) * -1) 0 var(--space-4); }
+.note { margin-top: var(--space-4); }
 
 .tags { display: grid; gap: var(--space-3); grid-template-columns: repeat(6, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
 .tag { align-items: flex-end; background: var(--purple-soft); border-radius: var(--radius-md); color: var(--link); display: flex; height: 96px; isolation: isolate; overflow: hidden; padding: var(--space-3); position: relative; text-decoration: none; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }

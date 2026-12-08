@@ -14,11 +14,6 @@ export function setArtistFavorite(artistId, favorite) {
   return request(favorite ? 'PUT' : 'DELETE', `${artistUrl(artistId)}/favorite`, undefined, { notifyOnError: false })
 }
 
-// [ArtistSummary], newest favorite first. Public. 404 USER_NOT_FOUND
-export function fetchFavoriteArtists(username) {
-  return fetchAPI(`${API_BASE_URL}/api/artists/favorites/${encodeURIComponent(username)}`, { notifyOnError: false })
-}
-
 // Creator only (403 NOT_ARTIST_CREATOR). Same rules as the user's profile picture. Returns { profilePictureUrl }
 export function uploadArtistPicture(artistId, file) {
   const form = new FormData()
@@ -44,7 +39,7 @@ export function fetchArtistPieces(artistId, cursor = null) {
 }
 
 // Listing every artist isn't in the API yet (BACKEND_REQUESTS.md, "Every artist, paged"): GET /api/artists needs `q` and returns at most 20.
-// While this is true the Artists tab only searches and shows favorites; set it to false once the paged list exists
+// While this is true Explore's Artists tab only searches; set it to false once the paged list exists
 export const ARTIST_DIRECTORY_MOCKED = true
 
 // { artists: [ArtistSummary], nextCursor }: every artist, 50 per page

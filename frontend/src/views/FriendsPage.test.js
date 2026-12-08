@@ -89,6 +89,7 @@ it('listens along: shows the bar and highlights the row, and Stop ends it', asyn
   expect(wrapper.get('.along-bar').text()).toContain('Violent Crimes · Kanye West')
   expect(wrapper.get('.fr.along .name').text()).toBe('getty')
   expect(wrapper.find('.fr.along .act button').exists()).toBe(false)
+  expect(wrapper.get('.fr.along .badge').text()).toBe("You're Listening Along")
   await wrapper.get('.along-bar button').trigger('click')
   expect(wrapper.find('.along-bar').exists()).toBe(false)
 })
@@ -121,4 +122,19 @@ it('names the album on the third line when the song is on one', async () => {
   await render({ totalResults: 1, friends: [friend('juno', { last: song, minutes: 5 })] })
   expect(wrapper.get('.ctx-text').text()).toBe('Blonde')
   expect(wrapper.get('.when').text()).toBe('5 minutes')
+})
+
+it("shows who is listening along with you, and doesn't let you listen along with them", async () => {
+  await render()
+  const events = (await import('@/stores/events.js')).useEventsStore()
+  events.listeners = { listeners: [{ userId: 'u_getty', username: 'getty', pfpUrl: null }] }
+  await flushPromises()
+  const row = wrapper.findAll('.fr')[0]
+  expect(row.get('.badge').text()).toBe('Listening Along with You')
+  expect(row.find('.act button').exists()).toBe(false)
+  const music = useMusicStore()
+  const play = vi.spyOn(music, 'playPieces')
+  expect(await useListenAlongStore().start(FRIENDS[0])).toBe(false)
+  expect(play).not.toHaveBeenCalled()
+  expect(useNotificationStore().message).toContain("getty is listening along with you, so you can't listen along with them.")
 })

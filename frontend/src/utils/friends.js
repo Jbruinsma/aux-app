@@ -77,9 +77,43 @@ export function playedAway(isoDate, now = Date.now()) {
   return durationWords(elapsed) ?? 'Just now'
 }
 
+// `lastPlayed.at` is when their last *counted* play was recorded, and a play only counts once enough of the song has
+// played. A friend who just stopped a song they only half-heard would read as away for weeks. So when the list is read
+// and a friend who was playing isn't any more, remember that moment: it's when they were last active, if it's later
+// than their last counted play. Kept across page visits; a friend who stopped before the page opened has no such moment
+// and keeps what the server says ("Friends' last active time" in ../backend/BACKEND_REQUESTS.md)
+const playing = new Set()
+const stoppedAt = new Map()
+
+export function noteListening(friends, now = Date.now()) {
+  for (const friend of friends) {
+    if (friend.nowPlaying) {
+      playing.add(friend.userId)
+      stoppedAt.delete(friend.userId)
+    } else if (playing.delete(friend.userId)) {
+      stoppedAt.set(friend.userId, now)
+    }
+  }
+}
+
+export function forgetListening() {
+  playing.clear()
+  stoppedAt.clear()
+}
+
+// When a friend was last active, as an ISO time: the latest of what the server says (`lastActiveAt`, once it sends it),
+// their last counted play, and the moment they were seen stopping
+export function lastActiveAt(friend) {
+  const times = [Date.parse(friend.lastActiveAt ?? ''), Date.parse(friend.lastPlayed?.at ?? ''), stoppedAt.get(friend.userId)]
+  const latest = Math.max(...times.filter(Number.isFinite), -Infinity)
+  if (latest === -Infinity) return undefined
+  return latest === times[1] ? friend.lastPlayed.at : new Date(latest).toISOString()
+}
+
 // The line under a friend's name: "Listening Now", "Online", or when they last played
 export function friendStatus(friend, now = Date.now()) {
   if (friend.nowPlaying) return 'Listening Now'
   if (friend.isOnline) return 'Online'
-  return friend.lastPlayed ? playedAgo(friend.lastPlayed.at, now) : 'No plays yet'
+  const active = lastActiveAt(friend)
+  return active ? playedAgo(active, now) : 'No plays yet'
 }

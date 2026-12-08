@@ -50,7 +50,7 @@
                   <router-link class="name" :to="profileRoute(friend)">{{ friend.username }}</router-link>
                   <span class="when" :class="{ live: friend.nowPlaying }">
                     <span v-if="friend.nowPlaying" class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
-                    <template v-else>{{ playedAway(friend.lastPlayed?.at, now) }}</template>
+                    <template v-else>{{ playedAway(lastActiveAt(friend), now) }}</template>
                   </span>
                 </div>
                 <span class="sr-only status">{{ friendStatus(friend, now) }}</span>
@@ -71,7 +71,13 @@
                   </p>
                 </template>
                 <p v-else class="track none">No plays yet</p>
-                <div v-if="friend.nowPlaying && !isAlong(friend)" class="act">
+                <div v-if="isAlong(friend)" class="act">
+                  <span class="badge">You're Listening Along</span>
+                </div>
+                <div v-else-if="along.isListeningToYou(friend)" class="act">
+                  <span class="badge">Listening Along with You</span>
+                </div>
+                <div v-else-if="friend.nowPlaying" class="act">
                   <button
                     type="button"
                     class="btn secondary small"
@@ -100,7 +106,7 @@ import AppFooter from '@/components/AppFooter.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FindPeople from '@/components/FindPeople.vue'
 import { resolveCoverURL } from '@/utils/display.js'
-import { FRIENDS_PAGE, REFRESH_MS, clockOffset, fetchFriends, fetchFriendsUpTo, friendStatus, playedAway, uniqueFriends } from '@/utils/friends.js'
+import { FRIENDS_PAGE, REFRESH_MS, clockOffset, fetchFriends, fetchFriendsUpTo, friendStatus, lastActiveAt, noteListening, playedAway, uniqueFriends } from '@/utils/friends.js'
 import { useListenAlongStore } from '@/stores/listenAlong.js'
 import { useMusicStore } from '@/stores/music.js'
 
@@ -131,6 +137,7 @@ async function load(count = Math.max(FRIENDS_PAGE, list.items.length)) {
   try {
     const response = await fetchFriendsUpTo(count)
     if (id !== loadId) return
+    noteListening(response.friends)
     list.items = response.friends
     list.total = response.totalResults
     list.offset = clockOffset(response)
@@ -254,7 +261,9 @@ h1 { font: 700 28px/34px var(--font-sans); margin: 0 0 var(--space-1); }
 .ctx { align-items: center; color: var(--ink-muted); display: flex; font: 500 14px/20px var(--font-sans); gap: var(--space-1); margin: 0; max-width: 100%; }
 .ctx-icon { fill: none; flex: none; height: 14px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; width: 14px; }
 .ctx-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.act { display: flex; margin-top: var(--space-2); }
+.act { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+.badge { background: var(--purple-soft); border-radius: var(--radius-pill); color: var(--link); font: 600 13px/20px var(--font-sans); padding: 2px var(--space-3); }
+.fr.along .badge { background: var(--surface); }
 .more { display: flex; margin: var(--space-6) auto 0; }
 
 @media (max-width: 720px) {

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { fetchAPI } from '@/utils/api.js'
-import { clockOffset, fetchFriendsUpTo, friendStatus, playedAgo, playedAway, positionOf } from './friends.js'
+import { clockOffset, fetchFriendsUpTo, forgetListening, friendStatus, lastActiveAt, noteListening, playedAgo, playedAway, positionOf } from './friends.js'
 
 vi.mock('@/utils/api.js', () => ({ fetchAPI: vi.fn() }))
 
@@ -8,7 +8,10 @@ const NOW = Date.parse('2026-11-29T18:00:00Z')
 const ago = (ms) => new Date(NOW - ms).toISOString()
 const MIN = 60_000
 
-beforeEach(() => fetchAPI.mockReset())
+beforeEach(() => {
+  fetchAPI.mockReset()
+  forgetListening()
+})
 
 it('says how long ago a song was played', () => {
   expect(playedAgo(ago(20_000), NOW)).toBe('Just now')
@@ -64,4 +67,26 @@ it('reloads everything shown in pages of 50, and keeps a friend who moved betwee
   expect(fetchAPI.mock.calls.map(([url]) => url.split('?')[1])).toEqual(['limit=50&offset=0', 'limit=9&offset=50'])
   expect(response.friends).toHaveLength(59)
   expect(response.totalResults).toBe(60)
+})
+
+it('counts a friend as active from the moment they were seen stopping, not from a counted play weeks ago', () => {
+  const old = { musicPiece: { musicPieceId: 'm1' }, at: ago(14 * 24 * 60 * MIN) }
+  const friend = { userId: 'u1', nowPlaying: null, lastPlayed: old }
+  // Never seen playing (the page opened after they stopped): what the server says
+  expect(lastActiveAt(friend)).toBe(old.at)
+  noteListening([{ ...friend, nowPlaying: { musicPiece: {}, at: ago(MIN) } }], NOW - 30_000)
+  noteListening([friend], NOW)
+  expect(lastActiveAt(friend)).toBe(new Date(NOW).toISOString())
+  expect(playedAway(lastActiveAt(friend), NOW + 20_000)).toBe('Just now')
+  expect(friendStatus({ ...friend, isOnline: false }, NOW + 5 * MIN)).toBe('5 minutes ago')
+  // A counted play after that wins, and playing again clears the moment
+  const counted = { ...old, at: new Date(NOW + MIN).toISOString() }
+  expect(lastActiveAt({ ...friend, lastPlayed: counted })).toBe(counted.at)
+  noteListening([{ ...friend, nowPlaying: { musicPiece: {}, at: ago(0) } }], NOW + 2 * MIN)
+  expect(lastActiveAt(friend)).toBe(old.at)
+})
+
+it('trusts a later lastActiveAt from the server', () => {
+  const friend = { userId: 'u2', lastPlayed: { at: ago(14 * 24 * 60 * MIN) }, lastActiveAt: ago(2 * MIN) }
+  expect(lastActiveAt(friend)).toBe(friend.lastActiveAt)
 })
