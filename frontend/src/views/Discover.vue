@@ -12,7 +12,7 @@
           <h1>Discover</h1>
           <p v-if="seed" class="meta">Songs like {{ seed.name }}{{ artistName(seed) ? ` · ${artistName(seed)}` : '' }}</p>
         </div>
-        <p v-if="status === 'ready'" class="hint" aria-hidden="true">Arrow keys, drag or scroll to move · Enter to play</p>
+        <p v-if="status === 'ready'" class="hint" aria-hidden="true">Arrow Keys, Drag or Scroll to Move · Enter to Play</p>
       </div>
 
       <p v-if="status === 'loading'" class="meta page-state">Finding songs like this one…</p>
@@ -158,32 +158,51 @@ function artistName(piece) {
   return piece?.artistSummary?.artistName ?? ''
 }
 
-// The Discover tab has no song in its address: it starts from the song in the player (the last one played, which the
-// player remembers across visits), else the latest of the `recents` event (which can still be on its way when the page
-// opens, and only holds plays that counted), else this week's most played song. Undefined when there's none of them
+// The Discover tab has no song in its address: it starts from your latest song, so there's no need to find one and open
+// its menu first. Songs are tried in this order, moving on from any that can't be used (made private, deleted): the song
+// in the player (the last one played, which the player remembers across visits), then the latest of the `recents` event
+// (which can still be on its way when the page opens, and only holds plays that counted), then this week's most played
+// songs
 const RECENTS_WAIT_MS = 2500
-function lastPlayedId() {
+const RECENT_TRIES = 5
+const TOP_TRIES = 3
+
+function recentIds() {
   const events = useEventsStore()
-  const first = () => events.recents?.recents?.[0]?.musicPiece?.musicPieceId
-  if (events.recents || events.status === 'error') return Promise.resolve(first())
+  const ids = () => (events.recents?.recents ?? []).slice(0, RECENT_TRIES).map((play) => play.musicPiece?.musicPieceId)
+  if (events.recents || events.status === 'error') return Promise.resolve(ids())
   return new Promise((resolve) => {
-    const timer = setTimeout(() => { stop(); resolve(undefined) }, RECENTS_WAIT_MS)
+    const timer = setTimeout(() => { stop(); resolve([]) }, RECENTS_WAIT_MS)
     const stop = watch(() => events.recents, (body) => {
       if (!body) return
       clearTimeout(timer)
       stop()
-      resolve(first())
+      resolve(ids())
     })
   })
 }
 
-async function pickSeedId() {
-  const playing = musicStore.currentMusicPiece.uuid
-  if (playing) return playing
-  const recent = await lastPlayedId()
-  if (recent) return recent
+async function* seedCandidates() {
+  yield musicStore.currentMusicPiece.uuid
+  for (const id of await recentIds()) yield id
   const top = await fetchTopPieces().catch(() => [])
-  return top?.[0]?.musicPieceId
+  for (const piece of (top ?? []).slice(0, TOP_TRIES)) yield piece.musicPieceId
+}
+
+// The Discover result for the address's song, or for the first usable song of the latest ones. Null when there's none
+async function fetchSeeded(requested) {
+  if (requested) return fetchDiscover(requested)
+  const tried = new Set()
+  for await (const id of seedCandidates()) {
+    if (!id || tried.has(id)) continue
+    tried.add(id)
+    try {
+      return await fetchDiscover(id)
+    } catch (err) {
+      if (err.status !== 404) throw err
+    }
+  }
+  return null
 }
 
 async function load() {
@@ -191,14 +210,12 @@ async function load() {
   status.value = 'loading'
   stopDwell()
   try {
-    const id = requested ?? await pickSeedId()
+    const data = await fetchSeeded(requested)
     if (route.params.id !== requested) return
-    if (!id) {
+    if (!data) {
       status.value = 'nothing'
       return
     }
-    const data = await fetchDiscover(id)
-    if (route.params.id !== requested) return
     seed.value = data.seed
     results.value = data.musicPieces
     if (data.musicPieces.length < MIN_RESULTS) {
@@ -490,7 +507,8 @@ h2 { font: 700 20px/28px var(--font-sans); margin: 0; }
 .sr-only { clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 
 .bar { align-items: center; border-bottom: 1px solid var(--line); display: flex; gap: var(--space-4); padding: var(--space-3) var(--page-gutter); }
-.back { align-items: center; display: inline-flex; gap: var(--space-1); }
+.bar .back { align-items: center; display: inline-flex; gap: var(--space-2); line-height: 20px; padding-bottom: 8px; padding-top: 8px; }
+.back .icon { height: 18px; width: 18px; }
 .bar-text { flex: 1; min-width: 0; }
 .bar-text .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hint { color: var(--ink-muted); font: 500 12px/16px var(--font-sans); margin: 0; }

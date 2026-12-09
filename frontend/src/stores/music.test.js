@@ -454,7 +454,7 @@ it('links the mobile player back to a restored playlist, with its name', async (
   expect(wrapper.find('.mini').exists()).toBe(true)
   expect(wrapper.find('.bottom-player').exists()).toBe(false)
   const items = wrapper.findAll('[role="menuitem"]').map(i => i.text())
-  expect(items).toEqual(['Go to playlistRoad trip'])
+  expect(items).toEqual(['Go to PlaylistRoad trip'])
   wrapper.unmount()
 })
 

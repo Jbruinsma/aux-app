@@ -122,7 +122,7 @@
                   <li v-if="canEdit">
                     <router-link class="menu-item" :to="{ name: 'Add', params: { username: owner.username, id } }">
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="M5 12h14" /></svg>
-                      Add music
+                      Add Music
                     </router-link>
                   </li>
                   <li v-if="canEdit">
@@ -130,7 +130,7 @@
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z" />
                       </svg>
-                      Edit playlist
+                      Edit Playlist
                     </router-link>
                   </li>
                   <li v-if="isOwner">
@@ -138,7 +138,7 @@
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6" /><path d="M22 11h-6" />
                       </svg>
-                      Manage access
+                      Manage Access
                     </router-link>
                   </li>
                   <li v-if="isOwner" class="menu-sep">
@@ -146,7 +146,7 @@
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                       </svg>
-                      Delete playlist
+                      Delete Playlist
                     </button>
                   </li>
                   <li v-else :class="{ 'menu-sep': canEdit }">
@@ -154,7 +154,7 @@
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" />
                       </svg>
-                      Leave playlist
+                      Leave Playlist
                     </button>
                   </li>
                 </ul>
@@ -250,13 +250,13 @@
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="12" cy="12" r="10" /><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" />
                       </svg>
-                      Discover similar songs
+                      Discover Similar Songs
                     </router-link>
                   </li>
                   <li v-if="canEdit">
                     <button type="button" class="menu-item" :disabled="!!removingId" @click="removeTrack(track)">
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M8 12h8" /></svg>
-                      {{ removingId === track.musicPieceId ? 'Removing…' : 'Remove from playlist' }}
+                      {{ removingId === track.musicPieceId ? 'Removing…' : 'Remove From Playlist' }}
                     </button>
                   </li>
                 </ul>
