@@ -5,7 +5,7 @@
       <svg v-if="following" class="headphones" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></svg>
       <span class="faces" aria-hidden="true">
         <template v-for="person in faces.slice(0, MAX_FACES)" :key="person.userId">
-          <img v-if="person.pfpUrl" class="face" :src="resolveCoverURL(person.pfpUrl)" alt="" />
+          <img v-if="person.pfpUrl" class="face" :src="resolveCoverURL(person.pfpUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="face">{{ initial(person) }}</span>
         </template>
         <span v-if="faces.length > MAX_FACES" class="face extra">+{{ faces.length - MAX_FACES }}</span>
@@ -30,7 +30,7 @@
         <ul>
           <li v-for="person in group.people" :key="person.userId">
             <router-link class="row" :to="{ name: 'Profile', params: { username: person.username } }" @click="list.hidePopover?.()">
-              <img v-if="person.pfpUrl" class="face" :src="resolveCoverURL(person.pfpUrl)" alt="" />
+              <img v-if="person.pfpUrl" class="face" :src="resolveCoverURL(person.pfpUrl)" alt="" loading="lazy" decoding="async" />
               <span v-else class="face" aria-hidden="true">{{ initial(person) }}</span>
               <span class="row-name">{{ person.username }}</span>
             </router-link>

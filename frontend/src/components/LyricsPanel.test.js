@@ -97,3 +97,25 @@ it('shows the turning ring with "Finding Lyrics" while LRCLIB answers', async ()
   expect(wrapper.find('.ring-arrow').exists()).toBe(true)
   expect(wrapper.get('.body').classes()).toContain('centered')
 })
+
+it('lets the phone lyrics be light or dark, whatever the site is, and remembers the choice', async () => {
+  document.documentElement.dataset.theme = 'light'
+  await render()
+  const root = wrapper.get('section.lyrics')
+  expect(root.attributes('data-theme')).toBe('light')
+
+  await wrapper.get('button[aria-label="Use dark lyrics"]').trigger('click')
+  expect(root.attributes('data-theme')).toBe('dark')
+  expect(localStorage.getItem('aux-lyrics-theme')).toBe('dark')
+  expect(document.documentElement.dataset.theme).toBe('light')
+
+  await wrapper.get('button[aria-label="Use light lyrics"]').trigger('click')
+  expect(root.attributes('data-theme')).toBe('light')
+  delete document.documentElement.dataset.theme
+})
+
+it('has no theme button in the embedded lyrics, which are the desktop queue view\'s', async () => {
+  await render({ variant: 'embedded' })
+  expect(wrapper.find('button[aria-label="Use dark lyrics"]').exists()).toBe(false)
+  expect(wrapper.get('section.lyrics').attributes('data-theme')).toBeUndefined()
+})

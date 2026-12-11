@@ -30,7 +30,7 @@
           <span class="rank" aria-hidden="true">
             <svg class="rank-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" /></svg>
           </span>
-          <img v-if="piece.coverUrl" class="art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" />
+          <img v-if="piece.coverUrl" class="art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="art" aria-hidden="true">
             <svg class="icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
           </span>
@@ -54,7 +54,7 @@
           :aria-label="`Uploaded by ${piece.uploader.username}`"
           :title="`Uploaded by ${piece.uploader.username}`"
         >
-          <img v-if="piece.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(piece.uploader.pfpUrl)" alt="" loading="lazy" />
+          <img v-if="piece.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(piece.uploader.pfpUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="uploader-pfp uploader-initial" aria-hidden="true">{{ piece.uploader.username.charAt(0).toUpperCase() }}</span>
           <span class="uploader-name">{{ piece.uploader.username }}</span>
         </router-link>
@@ -102,7 +102,7 @@
                 :disabled="addingTo === target.playlistId"
                 @click="addTo(target, piece)"
               >
-                <img v-if="target.playlistCoverUrl" class="picker-cover" :src="resolveCoverURL(target.playlistCoverUrl)" alt="" />
+                <img v-if="target.playlistCoverUrl" class="picker-cover" :src="resolveCoverURL(target.playlistCoverUrl)" alt="" loading="lazy" decoding="async" />
                 <span v-else class="picker-cover" aria-hidden="true"></span>
                 <span class="picker-text">
                   <span class="picker-name">{{ target.playlistName }}</span>

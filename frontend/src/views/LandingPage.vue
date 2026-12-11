@@ -12,7 +12,7 @@
         <router-link to="/login" class="btn secondary">Log in</router-link>
       </div>
       <div v-if="pfps.length" class="faces">
-        <img v-for="src in pfps" :key="src" :src="src" alt="" />
+        <img v-for="src in pfps" :key="src" :src="src" alt="" loading="lazy" decoding="async" />
         <span class="faces-note">Join listeners already on Aux.</span>
       </div>
     </div>
@@ -25,7 +25,7 @@
           </div>
           <ul class="grid">
             <li v-for="song in topSongs" :key="song.musicPieceId" class="tile">
-              <img v-if="song.coverUrl" class="cover" :src="resolveCoverURL(song.coverUrl)" :alt="`${song.name} cover`" loading="lazy" />
+              <img v-if="song.coverUrl" class="cover" :src="resolveCoverURL(song.coverUrl)" :alt="`${song.name} cover`" loading="lazy" decoding="async" />
               <span v-else class="cover" aria-hidden="true"></span>
               <span class="tile-name">{{ song.name }}</span>
               <span v-if="song.artistSummary?.artistName" class="tile-meta">{{ song.artistSummary.artistName }}</span>

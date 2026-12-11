@@ -4,7 +4,7 @@
     <ul>
       <li v-for="{ user, compatibility, sharedArtists, sharedTags } in people" :key="user.userId" class="person">
         <router-link class="who" :to="{ name: 'Profile', params: { username: user.username } }" :title="user.username">
-          <img v-if="user.pfpUrl" class="av" :src="resolveCoverURL(user.pfpUrl)" alt="" loading="lazy" />
+          <img v-if="user.pfpUrl" class="av" :src="resolveCoverURL(user.pfpUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="av" aria-hidden="true">{{ user.username.charAt(0).toUpperCase() }}</span>
           <span class="name">{{ user.username }}</span>
         </router-link>

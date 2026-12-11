@@ -31,7 +31,7 @@
     <div v-if="lyricsOpen" class="lyrics-stage">
       <div class="now">
         <button type="button" class="now-cover-btn" aria-label="Show the album cover" @click="emit('lyrics')">
-          <img v-if="piece?.cover" class="now-cover" :src="piece.cover" alt="" decoding="async" />
+          <img v-if="piece?.cover" class="now-cover" :src="piece.cover" alt="" decoding="async" loading="lazy" />
           <span v-else class="now-cover cover-empty" aria-hidden="true">
             <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
           </span>
@@ -67,7 +67,7 @@
             :aria-label="slot.index === current ? `Now playing: ${slot.label}` : `Play ${slot.label}`"
             @click="pick(slot.index)"
           >
-            <img v-if="slot.cover" class="cover" :src="slot.cover" alt="" decoding="async" />
+            <img v-if="slot.cover" class="cover" :src="slot.cover" alt="" decoding="async" loading="lazy" />
             <span v-else class="cover cover-empty" aria-hidden="true">
               <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
             </span>

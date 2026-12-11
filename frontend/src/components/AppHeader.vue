@@ -44,7 +44,7 @@
             aria-label="Your profile"
             @click.prevent="rerouteToPublicProfile()"
           >
-            <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+            <img v-if="avatarUrl" :src="avatarUrl" alt="" loading="lazy" decoding="async" />
             <span v-else aria-hidden="true">{{ username.charAt(0).toUpperCase() }}</span>
           </a>
         </template>
@@ -101,7 +101,7 @@ async function logOut() {
 </script>
 
 <style scoped>
-.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top { background: var(--surface); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); position: sticky; top: 0; z-index: 5; }
 .topin { align-items: center; display: flex; gap: var(--space-6); min-height: calc(var(--header-height) - 1px); padding: var(--space-3) var(--page-gutter); }
 .logo { color: var(--primary); font: 800 24px/1 var(--font-sans); letter-spacing: -0.02em; margin-right: auto; text-decoration: none; }
 [data-theme='dark'] .logo { color: var(--link); }

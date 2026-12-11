@@ -28,7 +28,7 @@
         <ul class="list">
           <li v-for="item in items" :key="item.notificationId" class="item" :class="{ unread: !item.isRead }">
             <template v-if="item.type === 'NEW_FOLLOWER'">
-              <img v-if="item.actor.pfpUrl" class="cover avatar" :src="resolveCoverURL(item.actor.pfpUrl)" alt="" />
+              <img v-if="item.actor.pfpUrl" class="cover avatar" :src="resolveCoverURL(item.actor.pfpUrl)" alt="" loading="lazy" decoding="async" />
               <span v-else class="cover avatar avatar-empty" aria-hidden="true">{{ item.actor.username.charAt(0).toUpperCase() }}</span>
               <div class="item-body">
                 <p class="item-text">
@@ -44,7 +44,7 @@
               </div>
             </template>
             <template v-else-if="item.playlist">
-              <img v-if="item.playlist.playlistCoverUrl" class="cover" :src="resolveCoverURL(item.playlist.playlistCoverUrl)" alt="" />
+              <img v-if="item.playlist.playlistCoverUrl" class="cover" :src="resolveCoverURL(item.playlist.playlistCoverUrl)" alt="" loading="lazy" decoding="async" />
               <span v-else class="cover" aria-hidden="true"></span>
               <div class="item-body">
                 <p class="item-text">
@@ -247,4 +247,10 @@ onBeforeUnmount(() => {
 .item-actions { align-items: center; display: flex; gap: var(--space-2); margin-top: var(--space-1); }
 .btn.small { font-size: 14px; padding: 6px 12px; }
 .older { display: block; font-size: 14px; margin: 0 auto var(--space-3); }
+/* On a phone the bell isn't near the right edge, so a panel hanging from it runs off the left side of the screen. It
+   hangs from the header instead (a sticky header is its containing block) and spans the screen */
+@media (max-width: 720px) {
+  .bell-wrap { position: static; }
+  .panel { left: var(--space-4); max-height: min(480px, calc(100dvh - 200px)); right: var(--space-4); top: calc(100% + var(--space-2)); width: auto; }
+}
 </style>

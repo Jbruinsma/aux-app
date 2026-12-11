@@ -12,7 +12,7 @@
         </header>
 
         <div v-if="along.friend" class="along-bar" role="status">
-          <img v-if="along.friend.pfpUrl" class="av small" :src="resolveCoverURL(along.friend.pfpUrl)" alt="" />
+          <img v-if="along.friend.pfpUrl" class="av small" :src="resolveCoverURL(along.friend.pfpUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="av small" aria-hidden="true">{{ initial(along.friend) }}</span>
           <div class="along-text">
             <span class="along-title">Listening Along with {{ along.friend.username }}</span>
@@ -47,7 +47,7 @@
                   <div class="art">
                     <!-- The cover opens the song like its title does, so only the title is a tab stop -->
                     <router-link class="cover-link" :to="pieceRoute(friend.nowPlaying.musicPiece)" tabindex="-1" aria-hidden="true">
-                      <img v-if="friend.nowPlaying.musicPiece.coverUrl" class="cover" :src="resolveCoverURL(friend.nowPlaying.musicPiece.coverUrl)" alt="" loading="lazy" />
+                      <img v-if="friend.nowPlaying.musicPiece.coverUrl" class="cover" :src="resolveCoverURL(friend.nowPlaying.musicPiece.coverUrl)" alt="" loading="lazy" decoding="async" />
                       <span v-else class="cover cover-empty">
                         <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
                       </span>
@@ -57,7 +57,7 @@
 
                   <div class="who">
                     <router-link class="av-wrap" :to="profileRoute(friend)" tabindex="-1" aria-hidden="true">
-                      <img v-if="friend.pfpUrl" class="av" :src="resolveCoverURL(friend.pfpUrl)" alt="" loading="lazy" />
+                      <img v-if="friend.pfpUrl" class="av" :src="resolveCoverURL(friend.pfpUrl)" alt="" loading="lazy" decoding="async" />
                       <span v-else class="av">{{ initial(friend) }}</span>
                       <span v-if="friend.isOnline" class="dot"></span>
                     </router-link>
@@ -108,7 +108,7 @@
               <li v-for="friend in quiet" :key="friend.userId" class="fr">
                 <div class="who">
                   <router-link class="av-wrap" :to="profileRoute(friend)" tabindex="-1" aria-hidden="true">
-                    <img v-if="friend.pfpUrl" class="av" :src="resolveCoverURL(friend.pfpUrl)" alt="" loading="lazy" />
+                    <img v-if="friend.pfpUrl" class="av" :src="resolveCoverURL(friend.pfpUrl)" alt="" loading="lazy" decoding="async" />
                     <span v-else class="av">{{ initial(friend) }}</span>
                     <span v-if="friend.isOnline" class="dot"></span>
                   </router-link>

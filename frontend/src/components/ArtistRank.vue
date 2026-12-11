@@ -3,7 +3,7 @@
     <li v-for="(artist, index) in artists" :key="artist.artistId" class="row">
       <router-link class="link" :to="{ name: 'Artist', params: { artistId: artist.artistId } }">
         <span class="rk">{{ start + index }}</span>
-        <img v-if="artist.artistPfpUrl" class="av" :src="resolveCoverURL(artist.artistPfpUrl)" alt="" loading="lazy" />
+        <img v-if="artist.artistPfpUrl" class="av" :src="resolveCoverURL(artist.artistPfpUrl)" alt="" loading="lazy" decoding="async" />
         <span v-else class="av av-empty" aria-hidden="true">{{ artist.artistName.charAt(0).toUpperCase() }}</span>
         <span class="name">{{ artist.artistName }}</span>
         <span v-if="hasCounts" class="num">{{ (artist.playCount ?? 0).toLocaleString('en-US') }}</span>

@@ -28,7 +28,7 @@
 
       <template v-else>
         <header class="head">
-          <img v-if="piece.coverUrl" class="cover" :src="resolveCoverURL(piece.coverUrl)" alt="" />
+          <img v-if="piece.coverUrl" class="cover" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" decoding="async" />
           <div v-else class="cover cover-empty" aria-hidden="true">
             <svg class="note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
           </div>
@@ -49,7 +49,7 @@
             </p>
             <p v-if="piece.uploader" class="meta uploader-line">
               <router-link class="uploader" :to="{ name: 'Profile', params: { username: piece.uploader.username } }">
-                <img v-if="piece.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(piece.uploader.pfpUrl)" alt="" />
+                <img v-if="piece.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(piece.uploader.pfpUrl)" alt="" loading="lazy" decoding="async" />
                 <span v-else class="uploader-pfp uploader-initial" aria-hidden="true">{{ piece.uploader.username.charAt(0).toUpperCase() }}</span>
                 <span><span class="sr-only">Uploaded by </span>{{ piece.uploader.username }}</span>
               </router-link>

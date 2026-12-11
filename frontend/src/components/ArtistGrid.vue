@@ -2,7 +2,7 @@
   <ul class="artists">
     <li v-for="artist in artists" :key="artist.artistId" class="artist">
       <router-link class="who" :to="{ name: 'Artist', params: { artistId: artist.artistId } }">
-        <img v-if="artist.artistPfpUrl" class="av" :src="resolveCoverURL(artist.artistPfpUrl)" alt="" loading="lazy" />
+        <img v-if="artist.artistPfpUrl" class="av" :src="resolveCoverURL(artist.artistPfpUrl)" alt="" loading="lazy" decoding="async" />
         <span v-else class="av av-empty" aria-hidden="true">{{ artist.artistName.charAt(0).toUpperCase() }}</span>
         <span class="name">{{ artist.artistName }}</span>
       </router-link>

@@ -5,7 +5,7 @@
         class="tile"
         :to="{ name: 'Artist', params: { artistId: album.artistSummary.artistId }, hash: `#album-${album.albumId}` }"
       >
-        <img v-if="album.coverUrl" class="cover" :src="resolveCoverURL(album.coverUrl)" alt="" loading="lazy" />
+        <img v-if="album.coverUrl" class="cover" :src="resolveCoverURL(album.coverUrl)" alt="" loading="lazy" decoding="async" />
         <span v-else class="cover cover-empty" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

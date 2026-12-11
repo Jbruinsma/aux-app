@@ -1,14 +1,14 @@
 <template>
   <section v-if="top" class="spot" :style="glow ? { '--glow': glow } : null" aria-label="Latest play">
     <router-link class="spot-art" :to="pieceRoute(top)" tabindex="-1" aria-hidden="true">
-      <img v-if="cover" :src="cover" alt="" />
+      <img v-if="cover" :src="cover" alt="" loading="lazy" decoding="async" />
       <span v-else class="art-empty">
         <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
       </span>
     </router-link>
     <div class="spot-text">
       <p class="spot-who">
-        <img v-if="top.pfpUrl" class="av small" :src="resolveCoverURL(top.pfpUrl)" alt="" />
+        <img v-if="top.pfpUrl" class="av small" :src="resolveCoverURL(top.pfpUrl)" alt="" loading="lazy" decoding="async" />
         <span v-else class="av small" aria-hidden="true">{{ initial(top) }}</span>
         <span><router-link class="spot-name" :to="profileRoute(top)">{{ top.username }}</router-link> played this {{ playedWhen }}</span>
       </p>
@@ -28,12 +28,12 @@
     <ul>
       <li v-for="(row, index) in shown" :key="`${row.userId} ${row.listen.musicPiece.musicPieceId}`" class="row">
         <router-link class="av-wrap" :to="profileRoute(row)" tabindex="-1" aria-hidden="true">
-          <img v-if="row.pfpUrl" class="av" :src="resolveCoverURL(row.pfpUrl)" alt="" loading="lazy" />
+          <img v-if="row.pfpUrl" class="av" :src="resolveCoverURL(row.pfpUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="av">{{ initial(row) }}</span>
           <span v-if="online.has(row.userId)" class="dot"></span>
         </router-link>
         <router-link class="row-art" :to="pieceRoute(row)" tabindex="-1" aria-hidden="true">
-          <img v-if="row.listen.musicPiece.coverUrl" :src="resolveCoverURL(row.listen.musicPiece.coverUrl)" alt="" loading="lazy" />
+          <img v-if="row.listen.musicPiece.coverUrl" :src="resolveCoverURL(row.listen.musicPiece.coverUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="art-empty">
             <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
           </span>

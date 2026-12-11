@@ -4,7 +4,8 @@
       v-if="open"
       class="lyrics aux-page"
       :class="[variant, { glow: variant === 'page' && Boolean(glowColor) }]"
-      :style="variant === 'page' ? { '--glow': glowColor || 'transparent' } : null"
+      :style="variant === 'page' ? { '--glow': glowColor || 'transparent', colorScheme: shownTheme } : null"
+      :data-theme="variant === 'page' ? shownTheme : undefined"
       aria-label="Lyrics"
       @keydown.esc="variant === 'page' && emit('close')"
     >
@@ -12,13 +13,23 @@
         <span class="grabber" aria-hidden="true"></span>
         <div class="head-row">
           <button type="button" class="art-btn" aria-label="Show the album cover" @click="emit('close')">
-            <img v-if="piece?.cover" class="art" :src="piece.cover" alt="" />
+            <img v-if="piece?.cover" class="art" :src="piece.cover" alt="" loading="lazy" decoding="async" />
             <span v-else class="art art-empty" aria-hidden="true"></span>
           </button>
           <div class="head-text">
             <h2 class="title"><MarqueeText :text="piece?.title || ''" :play="isPlaying" /></h2>
             <p v-if="piece?.artist" class="artist"><MarqueeText :text="piece.artist" :play="isPlaying" /></p>
           </div>
+          <button
+            type="button"
+            class="icon-btn"
+            :aria-label="shownTheme === 'dark' ? 'Use light lyrics' : 'Use dark lyrics'"
+            :title="shownTheme === 'dark' ? 'Light lyrics' : 'Dark lyrics'"
+            @click="setLyricsTheme(shownTheme === 'dark' ? 'light' : 'dark')"
+          >
+            <svg v-if="shownTheme === 'dark'" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+            <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+          </button>
           <button ref="closeBtn" type="button" class="icon-btn" aria-label="Close lyrics" @click="emit('close')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
@@ -123,6 +134,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { fetchLyrics, lineAt } from '@/utils/lyrics.js'
 import { useCoverColor } from '@/utils/coverColor.js'
+import { lyricsTheme, setLyricsTheme, siteTheme } from '@/utils/lyricsTheme.js'
 import ListenersPill from '@/components/ListenersPill.vue'
 import MarqueeText from '@/components/MarqueeText.vue'
 
@@ -154,6 +166,11 @@ const state = ref('waiting')
 const following = ref(true)
 const folded = ref(false)
 let request = null
+
+// Light or dark for the lyrics only, from the button beside close. Until a choice is made it follows the site
+const siteNow = ref(siteTheme())
+watch(() => props.open, (open) => { if (open) siteNow.value = siteTheme() })
+const shownTheme = computed(() => lyricsTheme.value ?? siteNow.value)
 
 const glowColor = useCoverColor(() => (props.variant === 'page' ? props.piece?.cover || '' : ''))
 

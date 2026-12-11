@@ -3,7 +3,7 @@
     <label class="label" :for="inputId">Artist</label>
 
     <div v-if="modelValue" class="chosen">
-      <img v-if="modelValue.artistPfpUrl" class="avatar" :src="resolveCoverURL(modelValue.artistPfpUrl)" alt="" />
+      <img v-if="modelValue.artistPfpUrl" class="avatar" :src="resolveCoverURL(modelValue.artistPfpUrl)" alt="" loading="lazy" decoding="async" />
       <span v-else class="avatar avatar-initial" aria-hidden="true">{{ modelValue.artistName.charAt(0).toUpperCase() }}</span>
       <span class="name">{{ modelValue.artistName }}</span>
       <button type="button" class="btn text change" @click="clear">Change</button>
@@ -24,7 +24,7 @@
       <ul v-if="trimmed && !loading && (results.length || canCreate)" class="results">
         <li v-for="artist in results" :key="artist.artistId">
           <button type="button" class="result" @click="choose(artist)">
-            <img v-if="artist.artistPfpUrl" class="avatar" :src="resolveCoverURL(artist.artistPfpUrl)" alt="" />
+            <img v-if="artist.artistPfpUrl" class="avatar" :src="resolveCoverURL(artist.artistPfpUrl)" alt="" loading="lazy" decoding="async" />
             <span v-else class="avatar avatar-initial" aria-hidden="true">{{ artist.artistName.charAt(0).toUpperCase() }}</span>
             <span class="name">{{ artist.artistName }}</span>
           </button>

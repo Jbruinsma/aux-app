@@ -32,7 +32,7 @@
           <ul class="people">
             <li v-for="user in list.users" :key="user.userId" class="person">
               <router-link class="who" :to="{ name: 'Profile', params: { username: user.username } }" @click="close">
-                <img v-if="user.pfpUrl" class="av" :src="resolveCoverURL(user.pfpUrl)" alt="" loading="lazy" />
+                <img v-if="user.pfpUrl" class="av" :src="resolveCoverURL(user.pfpUrl)" alt="" loading="lazy" decoding="async" />
                 <span v-else class="av av-empty" aria-hidden="true">{{ user.username.charAt(0).toUpperCase() }}</span>
                 <span class="name">{{ user.username }}</span>
               </router-link>
