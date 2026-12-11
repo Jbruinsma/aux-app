@@ -46,7 +46,7 @@
                     @click="playRecent(item)"
                   >
                     <span class="card-art-wrap">
-                      <img v-if="item.musicPiece.coverUrl" class="card-art" :src="resolveCoverURL(item.musicPiece.coverUrl)" alt="" loading="lazy" />
+                      <img v-if="item.musicPiece.coverUrl" class="card-art" :src="resolveCoverURL(item.musicPiece.coverUrl)" alt="" loading="lazy" decoding="async" />
                       <span v-else class="card-art card-art-empty" aria-hidden="true">
                         <svg class="card-icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
                       </span>
@@ -64,7 +64,7 @@
                     >{{ item.musicPiece.artistSummary.artistName }}</router-link>
                     <span v-else-if="item.musicPiece.artistSummary?.artistName" class="card-meta">{{ item.musicPiece.artistSummary.artistName }}</span>
                     <span v-if="item.musicPiece.uploader" class="card-uploader">
-                      <img v-if="item.musicPiece.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(item.musicPiece.uploader.pfpUrl)" alt="" loading="lazy" />
+                      <img v-if="item.musicPiece.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(item.musicPiece.uploader.pfpUrl)" alt="" loading="lazy" decoding="async" />
                       <span v-else class="uploader-pfp uploader-initial" aria-hidden="true">{{ item.musicPiece.uploader.username.charAt(0).toUpperCase() }}</span>
                       <span class="uploader-name"><span class="sr-only">Uploaded by </span>{{ item.musicPiece.uploader.username }}</span>
                     </span>
@@ -167,7 +167,7 @@
                 <li v-for="(piece, index) in uploads.items" :key="piece.musicPieceId" class="card" :class="{ playing: isPlayingUpload(piece) }">
                   <button type="button" class="card-main card-art-btn" :aria-label="playLabel(piece)" @click="musicStore.playPieces(uploads.items, index)">
                     <span class="card-art-wrap">
-                      <img v-if="piece.coverUrl" class="card-art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" />
+                      <img v-if="piece.coverUrl" class="card-art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" decoding="async" />
                       <span v-else class="card-art card-art-empty" aria-hidden="true">
                         <svg class="card-icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
                       </span>
@@ -218,7 +218,7 @@
                   <li v-for="(artist, index) in shownArtists" :key="artist.artistId">
                     <router-link class="artist-row" :to="{ name: 'Artist', params: { artistId: artist.artistId } }">
                       <span class="artist-rank">{{ index + 1 }}</span>
-                      <img v-if="artist.artistPfpUrl" class="artist-av" :src="resolveCoverURL(artist.artistPfpUrl)" alt="" loading="lazy" />
+                      <img v-if="artist.artistPfpUrl" class="artist-av" :src="resolveCoverURL(artist.artistPfpUrl)" alt="" loading="lazy" decoding="async" />
                       <span v-else class="artist-av artist-av-empty" aria-hidden="true">{{ artist.artistName.charAt(0).toUpperCase() }}</span>
                       <span class="artist-name">{{ artist.artistName }}</span>
                     </router-link>

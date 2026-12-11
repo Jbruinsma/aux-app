@@ -41,6 +41,32 @@ class UploadServiceTest {
     }
 
     @Test
+    void thumbnailIs256SquareAndNeverUpscales() throws IOException {
+        byte[] full = UploadService.toWebp(encode(solid(2000, 1500, Color.RED, false), "jpg"));
+        BufferedImage thumb = webp(UploadService.thumbnailOf(full));
+        assertEquals(256, thumb.getWidth());
+        assertEquals(256, thumb.getHeight());
+        assertTrue(UploadService.thumbnailOf(full).length < full.length / 4, "thumbnail should be much smaller");
+
+        // A stored image under 256 px stays as it is
+        BufferedImage keptSize = webp(UploadService.thumbnailOf(webpOfSide(200)));
+        assertEquals(200, keptSize.getWidth());
+    }
+
+    @Test
+    void thumbnailKeysSitNextToTheImageAndOnlySquareImagesHaveOne() {
+        assertEquals("album-cover/abc_256.webp", UploadService.thumbnailKey("album-cover/abc.webp"));
+        for (String prefix : new String[] {"pfp", "artist-pfp", "playlist-cover", "music-piece-cover", "album-cover"}) {
+            assertTrue(UploadService.hasThumbnail(prefix + "/x.webp"), prefix);
+        }
+        assertTrue(!UploadService.hasThumbnail("banner/x.webp"));
+        assertTrue(!UploadService.hasThumbnail("artist-banner/x.webp"));
+        // A thumbnail doesn't get a thumbnail of its own
+        assertTrue(!UploadService.hasThumbnail("pfp/x_256.webp"));
+        assertTrue(!UploadService.hasThumbnail("pfp/x.png"));
+    }
+
+    @Test
     void exifOrientationIsApplied() throws IOException {
         // Left half red, right half blue. Orientation 6 = rotate 90° clockwise, so red ends up on top
         BufferedImage image = new BufferedImage(400, 300, BufferedImage.TYPE_INT_RGB);
@@ -283,5 +309,12 @@ class UploadServiceTest {
         System.arraycopy(app1.array(), 0, out, at, app1.capacity());
         System.arraycopy(jpeg, at, out, at + app1.capacity(), jpeg.length - at);
         return out;
+    }
+
+    // A WebP of the given size, to stand in for a stored image that's already under 256 px
+    private static byte[] webpOfSide(int side) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(solid(side, side, Color.GREEN, false), "webp", out);
+        return out.toByteArray();
     }
 }

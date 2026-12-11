@@ -3,7 +3,7 @@
     <div v-show="!open" class="mini">
       <ListenersPill class="mini-listeners" variant="strip" />
       <button ref="miniOpenRef" type="button" class="mini-open" :aria-label="openLabel" @click="setOpen(true)">
-        <img v-if="piece?.cover" class="mini-cover" :src="piece.cover" alt="" />
+        <img v-if="piece?.cover" class="mini-cover" :src="piece.cover" alt="" loading="lazy" decoding="async" />
         <span v-else class="mini-cover cover-empty" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
         </span>
@@ -42,7 +42,7 @@
         <span></span>
       </div>
 
-      <img v-if="piece?.cover" class="sheet-cover" :src="piece.cover" alt="" />
+      <img v-if="piece?.cover" class="sheet-cover" :src="piece.cover" alt="" loading="lazy" decoding="async" />
       <span v-else class="sheet-cover cover-empty" aria-hidden="true">
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
       </span>
@@ -74,7 +74,7 @@
           :to="{ name: 'Profile', params: { username: uploader.username } }"
           :aria-label="`Uploaded by ${uploader.username}`"
         >
-          <img v-if="uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(uploader.pfpUrl)" alt="" />
+          <img v-if="uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(uploader.pfpUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="uploader-pfp uploader-initial" aria-hidden="true">{{ uploader.username.charAt(0).toUpperCase() }}</span>
           <span class="uploader-name">{{ uploader.username }}</span>
         </router-link>
@@ -299,7 +299,7 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.4; }
 .mini-listeners { flex: 0 0 calc(100% + var(--space-2) + var(--space-1)); margin: 0 calc(-1 * var(--space-1)) 0 calc(-1 * var(--space-2)); }
 .sheet-listeners { align-self: flex-start; flex: none; margin-top: var(--space-3); max-width: 100%; }
 /* The cover gives up the room, so the controls stay on screen */
-.sheet:has(.sheet-listeners) .sheet-cover { width: min(100%, calc(100dvh - 464px)); }
+.sheet:has(.sheet-listeners) .sheet-cover { width: min(100%, calc(100dvh - 464px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
 .mini-cover { border-radius: var(--radius-sm); flex: none; height: 44px; object-fit: cover; width: 44px; }
 .mini-text { display: flex; flex-direction: column; min-width: 0; }
 .mini-title { font: 600 16px/24px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -319,7 +319,7 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.4; }
 .sheet-top { align-items: center; cursor: grab; display: grid; flex: none; grid-template-columns: 44px 1fr 44px; padding-top: var(--space-2); position: relative; touch-action: none; }
 .grabber { background: var(--line-strong); border-radius: var(--radius-pill); height: 5px; left: 50%; position: absolute; top: 0; transform: translateX(-50%); width: 36px; }
 .sheet-label { color: var(--ink-muted); font: 600 12px/16px var(--font-sans); margin: 0; text-align: center; }
-.sheet-cover { align-self: center; aspect-ratio: 1; border-radius: var(--radius-md); flex: none; margin: var(--space-6) 0; object-fit: cover; width: min(100%, calc(100dvh - 420px)); }
+.sheet-cover { align-self: center; aspect-ratio: 1; border-radius: var(--radius-md); flex: none; margin: var(--space-6) 0; object-fit: cover; width: min(100%, calc(100dvh - 420px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
 
 .meta { align-items: flex-end; display: flex; flex: none; gap: var(--space-3); justify-content: space-between; position: relative; }
 .meta-text { display: block; flex: 1; min-width: 0; }

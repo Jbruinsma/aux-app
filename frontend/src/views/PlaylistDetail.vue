@@ -19,7 +19,7 @@
 
       <section v-else-if="status === 'invite'" class="head invite" aria-labelledby="invite-title">
         <div class="cover-wrap">
-          <img v-if="invite?.playlistCoverUrl" class="cover" :src="resolveCoverURL(invite.playlistCoverUrl)" alt="" />
+          <img v-if="invite?.playlistCoverUrl" class="cover" :src="resolveCoverURL(invite.playlistCoverUrl)" alt="" loading="lazy" decoding="async" />
           <div v-else class="cover cover-empty" aria-hidden="true">
             <svg class="note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
           </div>
@@ -44,7 +44,7 @@
       <template v-else>
         <header class="head">
           <div class="cover-wrap">
-            <img v-if="playlist.playlistCoverUrl" class="cover" :src="resolveCoverURL(playlist.playlistCoverUrl)" alt="" />
+            <img v-if="playlist.playlistCoverUrl" class="cover" :src="resolveCoverURL(playlist.playlistCoverUrl)" alt="" loading="lazy" decoding="async" />
             <div v-else class="cover cover-empty" aria-hidden="true">
               <svg class="note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
             </div>
@@ -57,7 +57,7 @@
             <router-link v-else-if="isOwner" class="add-tags" :to="{ name: 'Edit', params: { username: owner.username, id }, query: { tags: '1' } }">Add tags</router-link>
             <p class="meta">
               <router-link :to="{ name: 'Profile', params: { username: owner.username } }" class="owner">
-                <img v-if="owner.pfpUrl" class="owner-pfp" :src="resolveCoverURL(owner.pfpUrl)" alt="" />
+                <img v-if="owner.pfpUrl" class="owner-pfp" :src="resolveCoverURL(owner.pfpUrl)" alt="" loading="lazy" decoding="async" />
                 <span v-else class="owner-pfp owner-initial" aria-hidden="true">{{ owner.username.charAt(0).toUpperCase() }}</span>
                 {{ owner.username }}
               </router-link>
@@ -72,7 +72,7 @@
                 :to="{ name: 'Profile', params: { username: editor.username } }"
                 class="owner"
               >
-                <img v-if="editor.pfpUrl" class="owner-pfp" :src="resolveCoverURL(editor.pfpUrl)" alt="" />
+                <img v-if="editor.pfpUrl" class="owner-pfp" :src="resolveCoverURL(editor.pfpUrl)" alt="" loading="lazy" decoding="async" />
                 <span v-else class="owner-pfp owner-initial" aria-hidden="true">{{ editor.username.charAt(0).toUpperCase() }}</span>
                 {{ editor.username }}
               </router-link>
@@ -198,7 +198,7 @@
                   <span class="rank-number">{{ index + 1 }}</span>
                   <svg class="rank-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" /></svg>
                 </span>
-                <img v-if="track.coverUrl" class="art" :src="resolveCoverURL(track.coverUrl)" alt="" loading="lazy" />
+                <img v-if="track.coverUrl" class="art" :src="resolveCoverURL(track.coverUrl)" alt="" loading="lazy" decoding="async" />
                 <span v-else class="art art-empty" aria-hidden="true">
                   <svg class="icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
                 </span>
@@ -225,7 +225,7 @@
                 :aria-label="`Uploaded by ${track.uploader.username}`"
                 :title="`Uploaded by ${track.uploader.username}`"
               >
-                <img v-if="track.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(track.uploader.pfpUrl)" alt="" loading="lazy" />
+                <img v-if="track.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(track.uploader.pfpUrl)" alt="" loading="lazy" decoding="async" />
                 <span v-else class="uploader-pfp uploader-initial" aria-hidden="true">{{ track.uploader.username.charAt(0).toUpperCase() }}</span>
                 <span class="uploader-name">{{ track.uploader.username }}</span>
               </router-link>

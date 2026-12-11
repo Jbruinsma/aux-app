@@ -73,6 +73,7 @@ import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
@@ -93,6 +94,12 @@ public class UploadService {
     static final long MAX_PIXELS = 25_000_000;
     static final int MIN_SIDE = 256;
     static final int OUTPUT_SIDE = 1024;
+    // Lists show covers and pictures at 48 to 96 px, so they use a small copy stored next to the full one:
+    // pfp/<uuid>.webp also has pfp/<uuid>_256.webp. Banners are wide and only shown big, so they have none
+    static final int THUMBNAIL_SIDE = 256;
+    private static final String THUMBNAIL_SUFFIX = "_256";
+    private static final List<String> THUMBNAIL_PREFIXES =
+            List.of("pfp/", "artist-pfp/", "playlist-cover/", "music-piece-cover/", "album-cover/");
     static final int BANNER_MIN_WIDTH = 600;
     static final int BANNER_MIN_HEIGHT = 200;
     static final int BANNER_MAX_WIDTH = 1500;
@@ -337,8 +344,61 @@ public class UploadService {
     // Takes a public image URL. Only objects we own; skips the bundled default picture
     public void deleteImage(String url) {
         if (url != null && url.startsWith(publicBaseUrl + "/")) {
-            deleteQuietly(r2, bucket, url.substring(publicBaseUrl.length() + 1));
+            String key = url.substring(publicBaseUrl.length() + 1);
+            deleteQuietly(r2, bucket, key);
+            if (hasThumbnail(key)) deleteQuietly(r2, bucket, thumbnailKey(key));
         }
+    }
+
+    // Writes the small copy of an image that was stored before thumbnails existed. Returns whether it made one:
+    // false for the bundled default picture, banners, images that already have a copy, and any that can't be read.
+    // Used by ThumbnailBackfill
+    public boolean ensureThumbnail(String url) {
+        if (url == null || !url.startsWith(publicBaseUrl + "/")) return false;
+        String key = url.substring(publicBaseUrl.length() + 1);
+        if (!hasThumbnail(key)) return false;
+        String thumbKey = thumbnailKey(key);
+        try {
+            try {
+                r2.headObject(head -> head.bucket(bucket).key(thumbKey));
+                return false;
+            } catch (NoSuchKeyException e) {
+                // Not there yet
+            }
+            byte[] full = r2.getObjectAsBytes(get -> get.bucket(bucket).key(key)).asByteArray();
+            putThumbnail(thumbKey, thumbnailOf(full));
+            return true;
+        } catch (SdkException | IOException e) {
+            log.warn("Could not make a thumbnail for {}", key, e);
+            return false;
+        }
+    }
+
+    static boolean hasThumbnail(String key) {
+        return THUMBNAIL_PREFIXES.stream().anyMatch(key::startsWith) && key.endsWith(".webp")
+                && !key.endsWith(THUMBNAIL_SUFFIX + ".webp");
+    }
+
+    // pfp/abc.webp -> pfp/abc_256.webp
+    static String thumbnailKey(String key) {
+        return key.substring(0, key.length() - ".webp".length()) + THUMBNAIL_SUFFIX + ".webp";
+    }
+
+    // The small copy of one of our own stored images (already square, already WebP): scaled down, never up
+    static byte[] thumbnailOf(byte[] webp) throws IOException {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(webp));
+        if (image == null) throw new IOException("Not a readable image");
+        int side = Math.min(THUMBNAIL_SIDE, Math.min(image.getWidth(), image.getHeight()));
+        return encodeWebp(Thumbnails.of(image).size(side, side).asBufferedImage());
+    }
+
+    private void putThumbnail(String key, byte[] webp) {
+        r2.putObject(put -> put
+                        .bucket(bucket)
+                        .key(key)
+                        .contentType("image/webp")
+                        .cacheControl("public, max-age=31536000, immutable"),
+                RequestBody.fromBytes(webp));
     }
 
     // For piece and album covers, which can be shared: an album's cover is copied into the pieces that use it, and
@@ -539,12 +599,24 @@ public class UploadService {
                         .cacheControl("public, max-age=31536000, immutable"),
                 RequestBody.fromBytes(webp));
 
+        // The full image is what counts: a missing small copy only means lists load the full one
+        boolean thumbnail = false;
+        if (hasThumbnail(key)) {
+            try {
+                putThumbnail(thumbnailKey(key), thumbnailOf(webp));
+                thumbnail = true;
+            } catch (SdkException | IOException e) {
+                log.warn("Could not store a thumbnail for {}", key, e);
+            }
+        }
+
         String newUrl = publicBaseUrl + "/" + key;
         setUrl.accept(newUrl);
         try {
             save.run();
         } catch (RuntimeException e) {
             deleteQuietly(r2, bucket, key);
+            if (thumbnail) deleteQuietly(r2, bucket, thumbnailKey(key));
             throw e;
         }
 

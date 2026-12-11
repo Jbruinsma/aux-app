@@ -85,7 +85,7 @@
                 :checked="selected.has(piece.musicPieceId)"
                 @change="toggle(piece)"
               />
-              <img v-if="piece.coverUrl" class="art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" />
+              <img v-if="piece.coverUrl" class="art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" decoding="async" />
               <span v-else class="art" aria-hidden="true"></span>
               <span class="song-text">
                 <span class="song-title">{{ piece.name }}</span>

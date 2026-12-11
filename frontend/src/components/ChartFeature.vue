@@ -1,12 +1,12 @@
 <template>
   <div class="feature">
     <router-link class="pic" :to="to" tabindex="-1" aria-hidden="true">
-      <img v-if="image" class="img" :src="resolveCoverURL(image)" alt="" />
+      <img v-if="image" class="img" :src="resolveCoverURL(image)" alt="" loading="lazy" decoding="async" />
       <span v-else class="img img-empty">{{ title.charAt(0).toUpperCase() }}</span>
     </router-link>
     <div class="band">
       <span class="rk">1</span>
-      <img v-if="image" class="thumb" :class="{ round }" :src="resolveCoverURL(image)" alt="" />
+      <img v-if="image" class="thumb" :class="{ round }" :src="resolveCoverURL(image)" alt="" loading="lazy" decoding="async" />
       <span class="text">
         <router-link class="ti" :to="to">{{ title }}</router-link>
         <router-link v-if="subtitle && subtitleTo" class="sub" :to="subtitleTo">{{ subtitle }}</router-link>

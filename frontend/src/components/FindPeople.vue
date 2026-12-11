@@ -17,7 +17,7 @@
     <ul v-if="shown.length" class="results" aria-label="People matching your search">
       <li v-for="user in shown" :key="user.userId" class="result">
         <router-link class="who" :to="{ name: 'Profile', params: { username: user.username } }">
-          <img v-if="user.profilePictureUrl" class="avatar" :src="resolveCoverURL(user.profilePictureUrl)" alt="" />
+          <img v-if="user.profilePictureUrl" class="avatar" :src="resolveCoverURL(user.profilePictureUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="avatar avatar-initial" aria-hidden="true">{{ user.username.charAt(0).toUpperCase() }}</span>
           <span class="name">{{ user.username }}</span>
         </router-link>

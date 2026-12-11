@@ -3,7 +3,7 @@
     <li v-for="(piece, index) in pieces" :key="piece.musicPieceId" class="card" :class="{ playing: isCurrent(piece) }">
       <button type="button" class="card-main" :aria-label="playLabel(piece)" @click="emit('play', index)">
         <span class="card-art-wrap">
-          <img v-if="piece.coverUrl" class="card-art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" />
+          <img v-if="piece.coverUrl" class="card-art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="card-art card-art-empty" aria-hidden="true">
             <svg class="card-icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
           </span>

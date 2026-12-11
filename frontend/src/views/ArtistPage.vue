@@ -107,7 +107,7 @@
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
                   </button>
-                  <img class="album-cover" :src="resolveCoverURL(section.album.coverUrl)" alt="" />
+                  <img class="album-cover" :src="resolveCoverURL(section.album.coverUrl)" alt="" loading="lazy" decoding="async" />
                   <div class="album-text">
                     <p class="eyebrow">Album</p>
                     <h3 :id="`album-${section.album.albumId}`">{{ section.album.albumName }}</h3>
@@ -480,7 +480,7 @@ p.page-state { display: block; }
 .album:first-of-type { border-top: 0; padding-top: 0; }
 .album-head { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-4); }
 .album-cover { border-radius: var(--radius-sm); flex: none; height: 96px; object-fit: cover; width: 96px; }
-.album-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.album-text { display: flex; flex: 1 1 140px; flex-direction: column; min-width: 140px; }
 .eyebrow { color: var(--ink-muted); font: 600 12px/16px var(--font-sans); letter-spacing: 0.06em; margin: 0; text-transform: uppercase; }
 h3 { font: 700 20px/28px var(--font-sans); margin: 0; overflow-wrap: anywhere; }
 .album-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -510,5 +510,10 @@ h3 { font: 700 20px/28px var(--font-sans); margin: 0; overflow-wrap: anywhere; }
   .side { border-bottom: 1px solid var(--line); height: auto; margin-right: calc(-1 * var(--page-gutter)); overflow: visible; position: static; }
   .side :deep(.body) { padding-right: var(--page-gutter); }
   .main-col { border-left: 0; padding-left: var(--page-gutter); }
+}
+
+/* On a phone the buttons take their own row under the cover and title */
+@media (max-width: 720px) {
+  .album-actions { flex-basis: 100%; }
 }
 </style>

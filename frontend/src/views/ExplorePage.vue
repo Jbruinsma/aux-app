@@ -69,7 +69,7 @@
             <ul v-else-if="category === 'USERS'" class="people">
               <li v-for="user in search.results" :key="user.userId">
                 <router-link class="person" :to="{ name: 'Profile', params: { username: user.username } }">
-                  <img v-if="user.profilePictureUrl" class="person-av" :src="resolveCoverURL(user.profilePictureUrl)" alt="" />
+                  <img v-if="user.profilePictureUrl" class="person-av" :src="resolveCoverURL(user.profilePictureUrl)" alt="" loading="lazy" decoding="async" />
                   <span v-else class="person-av person-av-empty" aria-hidden="true">{{ user.username.charAt(0).toUpperCase() }}</span>
                   <span class="person-name">{{ user.username }}</span>
                 </router-link>
@@ -79,7 +79,7 @@
             <!-- Songs have no page or playback yet, so rows aren't clickable -->
             <ul v-else-if="category === 'MUSIC'" class="songs">
               <li v-for="piece in search.results" :key="piece.musicPieceId" class="song">
-                <img v-if="piece.coverUrl" class="song-art" :src="resolveCoverURL(piece.coverUrl)" alt="" />
+                <img v-if="piece.coverUrl" class="song-art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" decoding="async" />
                 <span v-else class="song-art" aria-hidden="true"></span>
                 <div class="song-text">
                   <span class="song-title">{{ piece.name }}</span>
@@ -129,7 +129,7 @@
                   :style="tileColors[tag] ? { '--tile': tileColors[tag] } : null"
                   :to="{ name: 'ExploreTag', params: { tag } }"
                 >
-                  <img v-if="tilePhoto(tag)" class="tag-photo" :src="tilePhoto(tag)" alt="" />
+                  <img v-if="tilePhoto(tag)" class="tag-photo" :src="tilePhoto(tag)" alt="" loading="lazy" decoding="async" />
                   <svg :class="tilePhoto(tag) ? 'corner-note' : 'tag-icon'" :width="tilePhoto(tag) ? 24 : 56" :height="tilePhoto(tag) ? 24 : 56"
                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                        stroke-linejoin="round" aria-hidden="true">
@@ -210,7 +210,7 @@
             <ul v-else class="matches">
               <li v-for="match in matches.items" :key="match.user.userId" class="match">
                 <div class="match-top">
-                  <img v-if="match.user.pfpUrl" class="match-av" :src="resolveCoverURL(match.user.pfpUrl)" alt="" />
+                  <img v-if="match.user.pfpUrl" class="match-av" :src="resolveCoverURL(match.user.pfpUrl)" alt="" loading="lazy" decoding="async" />
                   <span v-else class="match-av match-av-empty" aria-hidden="true">{{ match.user.username.charAt(0).toUpperCase() }}</span>
                   <p class="match-line">
                     Your musical compatibility with

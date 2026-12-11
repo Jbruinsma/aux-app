@@ -1,11 +1,11 @@
 <template>
   <article class="profile-card" :class="{ flat }">
     <div class="banner" :class="{ empty: !bannerUrl }">
-      <img v-if="bannerUrl" :src="bannerUrl" :class="{ cover: !bannerStyle }" :style="bannerStyle" alt="" />
+      <img v-if="bannerUrl" :src="bannerUrl" :class="{ cover: !bannerStyle }" :style="bannerStyle" alt="" loading="lazy" decoding="async" />
       <DefaultBanner v-else />
     </div>
     <div class="body">
-      <img v-if="pictureUrl" class="av" :src="pictureUrl" alt="" />
+      <img v-if="pictureUrl" class="av" :src="pictureUrl" alt="" loading="lazy" decoding="async" />
       <div v-else class="av av-empty" aria-hidden="true">{{ initial }}</div>
       <p class="name">{{ displayName || username }}</p>
       <p class="meta">{{ subtitle || `@${username}` }}<template v-if="country"> · {{ country }}</template></p>

@@ -34,7 +34,7 @@ it('restores the current LastPlayback metadata, paused and without audio until P
   const wrapper = mount(BottomPlayer)
   expect(wrapper.text()).toContain('Test song')
   expect(wrapper.get('button[aria-label="Play"]').attributes('disabled')).toBeUndefined()
-  expect(wrapper.find('audio').exists()).toBe(false)
+  expect(wrapper.find('audio').attributes('src')).toBeUndefined()
   wrapper.unmount()
 })
 

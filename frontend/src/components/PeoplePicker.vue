@@ -16,7 +16,7 @@
     <ul v-if="shown.length" :id="`${inputId}-results`" class="results">
       <li v-for="user in shown" :key="user.userId">
         <button type="button" class="result" @click="pick(user)">
-          <img v-if="user.profilePictureUrl" class="avatar" :src="resolveCoverURL(user.profilePictureUrl)" alt="" />
+          <img v-if="user.profilePictureUrl" class="avatar" :src="resolveCoverURL(user.profilePictureUrl)" alt="" loading="lazy" decoding="async" />
           <span v-else class="avatar avatar-initial" aria-hidden="true">{{ user.username.charAt(0).toUpperCase() }}</span>
           <span class="name">{{ user.username }}</span>
           <span class="add">Add</span>

@@ -197,7 +197,7 @@
                   class="group-head"
                   :to="group.artist.artistId ? { name: 'Artist', params: { artistId: group.artist.artistId } } : null"
                 >
-                  <img v-if="group.artist.artistPfpUrl" class="group-av" :src="resolveCoverURL(group.artist.artistPfpUrl)" alt="" loading="lazy" />
+                  <img v-if="group.artist.artistPfpUrl" class="group-av" :src="resolveCoverURL(group.artist.artistPfpUrl)" alt="" loading="lazy" decoding="async" />
                   <span v-else class="group-av group-av-empty" aria-hidden="true">{{ group.artist.artistName.charAt(0).toUpperCase() }}</span>
                   <span class="group-name">{{ group.artist.artistName }}</span>
                 </component>

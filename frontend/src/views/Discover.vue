@@ -74,7 +74,7 @@
               :data-x="cell.x"
               :data-y="cell.y"
             >
-              <img v-if="cell.piece.coverUrl" :src="resolveCoverURL(cell.piece.coverUrl)" alt="" draggable="false" />
+              <img v-if="cell.piece.coverUrl" :src="resolveCoverURL(cell.piece.coverUrl)" alt="" draggable="false" loading="lazy" decoding="async" />
               <svg v-else class="note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
               <span v-if="cell.ring === 0 && dwelling" :key="dwellToken" class="dwell-bar" />
             </div>
@@ -99,7 +99,7 @@
             class="uploader"
             :to="{ name: 'Profile', params: { username: focused.piece.uploader.username } }"
           >
-            <img v-if="focused.piece.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(focused.piece.uploader.pfpUrl)" alt="" />
+            <img v-if="focused.piece.uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(focused.piece.uploader.pfpUrl)" alt="" loading="lazy" decoding="async" />
             <span v-else class="uploader-pfp uploader-initial" aria-hidden="true">{{ focused.piece.uploader.username.charAt(0).toUpperCase() }}</span>
             @{{ focused.piece.uploader.username }}
           </router-link>

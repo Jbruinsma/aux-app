@@ -15,7 +15,7 @@
         <svg v-else width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor" /></svg>
       </button>
       <span v-else class="play-spacer" aria-hidden="true"></span>
-      <img v-if="piece.coverUrl" class="art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" />
+      <img v-if="piece.coverUrl" class="art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" decoding="async" />
       <span v-else class="art art-empty" aria-hidden="true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
       </span>
@@ -39,7 +39,7 @@
             :to="{ name: 'Profile', params: { username: piece.uploader.username } }"
             :title="`Uploaded by ${piece.uploader.username}`"
           >
-            <img v-if="piece.uploader.pfpUrl" class="up-pfp" :src="resolveCoverURL(piece.uploader.pfpUrl)" alt="" loading="lazy" />
+            <img v-if="piece.uploader.pfpUrl" class="up-pfp" :src="resolveCoverURL(piece.uploader.pfpUrl)" alt="" loading="lazy" decoding="async" />
             <span v-else class="up-pfp up-initial" aria-hidden="true">{{ piece.uploader.username.charAt(0).toUpperCase() }}</span>
             <span class="up-name"><span class="sr-only">Uploaded by </span>{{ piece.uploader.username }}</span>
           </router-link>

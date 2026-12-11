@@ -100,7 +100,7 @@
       <div class="now-playing-info">
         <!-- The cover and the title both open the queue; only the title is a tab stop, so keyboard users meet it once -->
         <button type="button" class="cover-btn" tabindex="-1" aria-hidden="true" :disabled="!canOpenQueue" @click="setQueueOpen(true)">
-          <img v-if="currentMusicPiece?.cover" class="song-cover" :src="currentMusicPiece.cover" alt="" />
+          <img v-if="currentMusicPiece?.cover" class="song-cover" :src="currentMusicPiece.cover" alt="" loading="lazy" decoding="async" />
           <span v-else class="song-cover cover-empty">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
@@ -136,7 +136,7 @@
                 :aria-label="`Uploaded by ${uploader.username}`"
                 :title="`Uploaded by ${uploader.username}`"
               >
-                <img v-if="uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(uploader.pfpUrl)" alt="" />
+                <img v-if="uploader.pfpUrl" class="uploader-pfp" :src="resolveCoverURL(uploader.pfpUrl)" alt="" loading="lazy" decoding="async" />
                 <span v-else class="uploader-pfp uploader-initial" aria-hidden="true">{{ uploader.username.charAt(0).toUpperCase() }}</span>
                 <span class="uploader-name">{{ uploader.username }}</span>
               </router-link>
@@ -218,7 +218,7 @@
       </div>
     </div>
 
-    <audio v-if="currentMusicPiece?.mp3File" ref="audioRef" :key="`${currentMusicPiece.uuid}-${forceShowPlayer}`" :src="currentMusicPiece.mp3File" preload="metadata" controls @loadedmetadata="onLoadedMetadata" @timeupdate="onTimeUpdate" @ended="onTrackEnd" @error="onAudioError" @seeking="onSeeking" @playing="onPlaying" @pause="nowPlaying.schedule()" @seeked="nowPlaying.schedule()" style="width:0; height:0; opacity:0;"></audio>
+    <audio ref="audioRef" :src="currentMusicPiece?.mp3File || undefined" preload="metadata" controls @loadedmetadata="onLoadedMetadata" @timeupdate="onTimeUpdate" @ended="onTrackEnd" @error="onAudioError" @seeking="onSeeking" @playing="onPlaying" @pause="nowPlaying.schedule()" @seeked="nowPlaying.schedule()" style="width:0; height:0; opacity:0;"></audio>
 
     <div class="progress-bar-container" :class="{ collapsed, 'queue-open': queueOpen }" v-if="shouldShowPlayer && !isMobile" :inert="queueOpen">
       <span class="time">{{ formattedCurrentTime }}</span>
@@ -300,6 +300,7 @@ watch(isMobile, async (mobile) => {
   if (mobile) mobilePlayer.value?.setOpen(true)
 })
 onBeforeUnmount(() => {
+  releaseAudio(audioRef.value)
   nowPlaying.cancel()
   if (queueOpen.value) document.body.classList.remove('player-sheet-open')
   mobileQuery?.removeEventListener?.('change', onMobileChange)
@@ -307,6 +308,17 @@ onBeforeUnmount(() => {
 })
 const duration = ref(0)
 const audioRef = ref(null)
+
+// One <audio> element for the life of the player, never swapped. A removed element isn't reliably stopped on iPhone: it
+// keeps playing with nothing left that can pause it, and its leftover handlers still skip songs and reload the current one.
+// Between songs, and when the player goes away, the element is stopped and emptied instead
+const hasSource = (audio) => Boolean(audio?.getAttribute('src'))
+function releaseAudio(audio) {
+  if (!audio) return
+  audio.pause()
+  audio.removeAttribute('src')
+  audio.load()
+}
 
 // Lyrics, from the button next to shuffle. On desktop they open full screen in the queue view (cover on the left,
 // lyrics on the right, over the cover's color); its lyrics button switches back to the queue. On phones they cover
@@ -390,12 +402,11 @@ const volume = computed({
 
 const saveLastPlayback = musicStore.saveLastPlayback
 
-const forceShowPlayer = computed(() => musicStore.forceShowPlayerActive)
-
 watch(isPlaying, playing => {
   const audio = audioRef.value
   if (!audio) return
   if (playing) {
+    if (!hasSource(audio)) return
     audio.play().catch(onPlayBlocked)
   } else {
     audio.pause()
@@ -432,8 +443,10 @@ watch(progress, val => {
 watch(
   () => currentMusicPiece.value?.mp3File,
   async newUrl => {
-    if (!newUrl || !audioRef.value) return
+    if (!newUrl) return releaseAudio(audioRef.value)
+    if (!audioRef.value) return
     await nextTick()
+    if (!audioRef.value) return
     audioRef.value.load()
     audioRef.value.volume = volume.value
     if (isPlaying.value) {
@@ -446,7 +459,7 @@ watch(
 watch(
   () => musicStore.forceShowPlayerActive,
   async (nowVisible) => {
-    if (nowVisible && audioRef.value) {
+    if (nowVisible && hasSource(audioRef.value)) {
       await nextTick()
       audioRef.value.load()
       audioRef.value.currentTime = musicStore.position
@@ -542,6 +555,8 @@ function onSeeking() {
 }
 
 function onAudioError() {
+  // An emptied element between songs isn't a song that failed
+  if (!hasSource(audioRef.value)) return
   musicStore.recoverStream()
 }
 

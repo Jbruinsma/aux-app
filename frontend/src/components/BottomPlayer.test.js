@@ -55,3 +55,52 @@ it('seeks without a notice when nobody is being listened along with', async () =
   expect(useMusicStore().position).toBe(7)
   expect(useNotificationStore().message ?? '').toBe('')
 })
+
+it('stops and empties the audio between songs, and uses the same element for every song', async () => {
+  await render()
+  const music = useMusicStore()
+  const audio = wrapper.find('audio').element
+  const pause = vi.spyOn(audio, 'pause').mockImplementation(() => {})
+  vi.spyOn(audio, 'load').mockImplementation(() => {})
+  expect(audio.getAttribute('src')).toBe('https://audio/x.mp3')
+
+  // Choosing another song clears the address first, while the next one's is fetched
+  music.currentMusicPiece = { uuid: 'm2', title: 'Next', artist: 'Artist', mp3File: null }
+  await flushPromises()
+  expect(pause).toHaveBeenCalled()
+  expect(audio.hasAttribute('src')).toBe(false)
+
+  music.currentMusicPiece = { uuid: 'm2', title: 'Next', artist: 'Artist', mp3File: 'https://audio/y.mp3' }
+  await flushPromises()
+  expect(wrapper.findAll('audio')).toHaveLength(1)
+  expect(wrapper.find('audio').element).toBe(audio)
+  expect(audio.getAttribute('src')).toBe('https://audio/y.mp3')
+})
+
+it('does not start the audio or reload the song for an emptied element between songs', async () => {
+  await render()
+  const music = useMusicStore()
+  const audio = wrapper.find('audio').element
+  const play = vi.spyOn(audio, 'play').mockResolvedValue()
+  vi.spyOn(audio, 'pause').mockImplementation(() => {})
+  vi.spyOn(audio, 'load').mockImplementation(() => {})
+  const recover = vi.spyOn(music, 'recoverStream').mockImplementation(() => {})
+
+  music.currentMusicPiece = { uuid: 'm2', title: 'Next', artist: 'Artist', mp3File: null }
+  await flushPromises()
+  music.isPlaying = true
+  await flushPromises()
+  audio.dispatchEvent(new Event('error'))
+  expect(play).not.toHaveBeenCalled()
+  expect(recover).not.toHaveBeenCalled()
+})
+
+it('stops the audio when the player goes away', async () => {
+  await render()
+  const audio = wrapper.find('audio').element
+  const pause = vi.spyOn(audio, 'pause').mockImplementation(() => {})
+  vi.spyOn(audio, 'load').mockImplementation(() => {})
+  wrapper.unmount()
+  wrapper = null
+  expect(pause).toHaveBeenCalled()
+})
