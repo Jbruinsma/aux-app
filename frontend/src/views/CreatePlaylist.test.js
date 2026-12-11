@@ -8,7 +8,8 @@ import CreatePlaylist from './CreatePlaylist.vue'
 import TagPicker from '@/components/TagPicker.vue'
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: {} }), useRouter: () => ({ push, replace: vi.fn() }) }))
+const route = { params: {}, query: {} }
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push, replace: vi.fn() }) }))
 vi.mock('@/router/index.js', () => ({ default: { push, replace: vi.fn() } }))
 vi.mock('@/utils/api.js', () => ({ fetchAPI: vi.fn(), postToAPI: vi.fn(), request: vi.fn() }))
 vi.mock('@/utils/photo.js', () => ({ PHOTO_ERRORS: {}, photoProblem: async () => null }))
@@ -101,4 +102,26 @@ it('picks tags on the first step, and goes back there when the server rejects th
   await flushPromises()
   expect(postToAPI.mock.calls.at(-1)[1].getAll('tags')).toEqual(['chill'])
   expect(push).toHaveBeenCalledWith({ name: 'Playlist', params: { username: 'me', id: 'p9' } })
+})
+
+it('adds the song that came from its menu once the playlist exists', async () => {
+  route.query = { add: 'm7', addName: 'Nikes' }
+  fetchAPI.mockResolvedValue({ results: [] })
+  postToAPI.mockResolvedValue({ playlistId: 'p9', playlistOwner: { username: 'me' } })
+  request.mockResolvedValue({ addedCount: 1, failedCount: 0, totalPieces: 1 })
+  wrapper = mount(CreatePlaylist, { global: { stubs: { AppHeader: true, AppFooter: true, StepBanner: true, RouterLink: true } } })
+  expect(wrapper.text()).toContain('It will start with "Nikes".')
+
+  await wrapper.get('#playlist-name').setValue('Road trip')
+  await wrapper.get('form').trigger('submit')
+  Object.defineProperty(wrapper.get('#cover-input').element, 'files', { value: [new File(['x'], 'c.png', { type: 'image/png' })] })
+  await wrapper.get('#cover-input').trigger('change')
+  await flushPromises()
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(request).toHaveBeenCalledWith('POST', expect.stringContaining('/api/playlists/p9/pieces'), { musicPieceIds: ['m7'] }, { notifyOnError: false })
+  expect(useNotificationStore().message).toBe('Playlist created with "Nikes".')
+  route.query = {}
 })

@@ -76,13 +76,13 @@
               </li>
             </ul>
 
-            <!-- Songs have no page or playback yet, so rows aren't clickable -->
+            <!-- The title opens the song's page, and its link stretches over the whole row. The artist and tags stay their own links -->
             <ul v-else-if="category === 'MUSIC'" class="songs">
-              <li v-for="piece in search.results" :key="piece.musicPieceId" class="song">
+              <li v-for="(piece, index) in search.results" :key="piece.musicPieceId" class="song">
                 <img v-if="piece.coverUrl" class="song-art" :src="resolveCoverURL(piece.coverUrl)" alt="" loading="lazy" decoding="async" />
                 <span v-else class="song-art" aria-hidden="true"></span>
                 <div class="song-text">
-                  <span class="song-title">{{ piece.name }}</span>
+                  <router-link class="song-title song-link" :to="{ name: 'Piece', params: { musicPieceId: piece.musicPieceId } }">{{ piece.name }}</router-link>
                   <span v-if="piece.playCount > 0" class="song-artist">{{ piece.playCount === 1 ? '1 play' : `${piece.playCount} plays` }}</span>
                   <router-link
                     v-if="piece.artistSummary?.artistName && piece.artistSummary.artistId"
@@ -92,6 +92,9 @@
                   <span v-else-if="piece.artistSummary?.artistName" class="song-artist">{{ piece.artistSummary.artistName }}</span>
                   <TagList v-if="piece.tags?.length" class="piece-tags" :tags="piece.tags" label="Song tags" />
                 </div>
+                <button type="button" class="song-play" :aria-label="`Play ${piece.name}`" @click="musicStore.playPieces(search.results, index)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" /></svg>
+                </button>
               </li>
             </ul>
 
@@ -561,9 +564,18 @@ h2 { font: 700 20px/28px var(--font-sans); margin: 0; }
 .person-av-empty { background: var(--primary); color: var(--on-primary); display: grid; font: 800 48px/1 var(--font-sans); place-items: center; }
 .person-name { font: 600 16px/24px var(--font-sans); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .songs { column-gap: var(--space-8); display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); list-style: none; margin: 0; padding: 0; }
-.song { align-items: center; border-bottom: 1px solid var(--line); display: flex; gap: var(--space-3); padding: var(--space-3) 0; }
+.song { align-items: center; border-bottom: 1px solid var(--line); display: flex; gap: var(--space-3); padding: var(--space-3) 0; position: relative; }
+.song:hover .song-title { color: var(--link); }
 .song-art { background: var(--surface-alt); border-radius: var(--radius-sm); flex: none; height: 56px; object-fit: cover; width: 56px; }
-.song-text { display: flex; flex-direction: column; min-width: 0; }
+.song-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.song-link { color: inherit; text-decoration: none; }
+.song-link::after { content: ''; inset: 0; position: absolute; }
+.song-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.song-text .artist-link, .song-text :deep(.piece-tags) { position: relative; z-index: 1; }
+.song-play { align-items: center; background: var(--primary); border: 0; border-radius: var(--radius-pill); color: var(--on-primary); cursor: pointer; display: flex; flex: none; height: 40px; justify-content: center; position: relative; width: 40px; z-index: 1; }
+.song-play:hover { background: var(--purple-hover); }
+.song-play:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.song-play svg { fill: currentColor; height: 18px; width: 18px; }
 .song-title { font: 600 16px/24px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song-artist { color: var(--ink-muted); font: 500 14px/20px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .artist-link { text-decoration: none; }
