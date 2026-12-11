@@ -338,7 +338,18 @@ const shownLibrary = computed(() =>
 )
 
 // Recent listening and top artists: the `recents` and `top-artists` events, up to 20 each, all in the scrolling rows
-const recent = streamRow('recents', 'recents', 'your recent listening')
+const recentRow = streamRow('recents', 'recents', 'your recent listening')
+// The server lists a song once half of it has played, so the one that's on is put at the front straight away
+const recent = computed(() => {
+  const piece = musicStore.playlist[musicStore.queueIndex]
+  const { uuid, mp3File } = musicStore.currentMusicPiece
+  if (!mp3File || piece?.musicPieceId !== uuid) return recentRow.value
+  const playlistId = musicStore.currentPlaylistUUID || null
+  const info = playlistId && musicStore.playlistInfo?.playlistId === playlistId ? musicStore.playlistInfo : null
+  const playing = { musicPiece: piece, playlistId, playlistName: info?.name ?? null, playlistOwnerUsername: info?.ownerUsername ?? null }
+  const rest = recentRow.value.items.filter((item) => item.musicPiece.musicPieceId !== uuid)
+  return { items: [playing, ...rest].slice(0, 20), loading: false, error: '' }
+})
 const topArtists = streamRow('topArtists', 'artists', 'your top artists')
 const artistsExpanded = ref(false)
 const shownArtists = computed(() =>

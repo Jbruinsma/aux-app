@@ -90,6 +90,19 @@ it('makes no REST calls for its rows, which load from the event stream and updat
   }
 })
 
+it('puts the song that is on at the front of recents straight away, listed once', async () => {
+  useEventsStore().recents = { recents: [{ musicPiece: piece(1), playlistId: null }, { musicPiece: piece(2), playlistId: null }] }
+  await render()
+  const titles = () => wrapper.findAll('section[aria-labelledby="recent-heading"] .card-title').map((t) => t.text())
+  expect(titles()).toEqual(['Song 1', 'Song 2'])
+  const music = useMusicStore()
+  music.playlist = [piece(2)]
+  music.queueIndex = 0
+  music.currentMusicPiece = { uuid: 'm2', mp3File: 'https://audio.example/m2' }
+  await nextTick()
+  expect(titles()).toEqual(['Song 2', 'Song 1'])
+})
+
 it('shows all 20 recents in the scrolling row', async () => {
   useEventsStore().recents = { recents: Array.from({ length: 20 }, (_, i) => ({ musicPiece: piece(i), playlistId: null })) }
   await render()

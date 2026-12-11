@@ -211,6 +211,7 @@ describe('resuming after login', () => {
     music.saveLastPlayback()
     expect(JSON.parse(localStorage.getItem('aux-playback-u1'))).toEqual({
       musicPieceId: 'm2', playlistId: 'p1', position: 95, playing: true, queue: [2, 3].map(piece), cursor: 'c2',
+      listen: expect.objectContaining({ musicPieceId: 'm2', playToken: 't2', seconds: 0, reported: false }),
     })
   })
 
@@ -283,6 +284,21 @@ describe('resuming after login', () => {
     await fresh.restoreLastPlayback({ musicPiece: null, playlistId: null, playPreferences: { shuffleEnabled: false, repeatPreference: 'PLAYLIST' } })
     expect(fresh.shuffleOn).toBe(false)
     expect(fresh.repeatMode).toBe('PLAYLIST')
+  })
+
+  it('keeps counting a listen across a reload, on the token it started with', async () => {
+    const listen = { musicPieceId: 'm2', playToken: 'before-reload', expiresAt: Date.now() + 60_000, seconds: 20, reported: false }
+    localStorage.setItem('aux-playback-u1', JSON.stringify({ musicPieceId: 'm2', playlistId: 'p1', position: 95, playing: false, queue: [piece(2)], cursor: null, listen }))
+    backend({})
+    const music = useMusicStore()
+    await music.restoreLastPlayback(lastPlayback)
+    // Saved again before Play is pressed: the count must survive that too
+    music.saveLastPlayback()
+    expect(JSON.parse(localStorage.getItem('aux-playback-u1')).listen).toEqual(listen)
+    await music.resume()
+    music.recordListening(10)
+    expect(playsSent()).toHaveLength(1)
+    expect(JSON.parse(playsSent()[0][1].body)).toEqual({ playToken: 'before-reload', listenDurationSeconds: 30 })
   })
 
   it('starts playing again after a reload if it was playing', async () => {
