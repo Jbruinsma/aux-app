@@ -36,6 +36,7 @@ public record UserProfile(
         @Schema(description = "Public id of the user", example = "u_41x9Rb") String userId,
         @Schema(description = "The public piece their player says is playing now, as on `Friend`; null when they're offline, paused, playing a private piece, or their `listeningVisibility` leaves the caller out", nullable = true) FriendListen nowPlaying,
         @Schema(description = "Whether the caller may listen along with them (`PUT /api/users/me/listen-along`); false on the caller's own profile and when signed out", example = "true") boolean canListenAlong,
+        @Schema(description = "Username of whoever they're listening along with; null when they aren't, or their `listeningVisibility` leaves the caller out. Someone listening along can't be listened along with (code HOST_LISTENING_ALONG)", nullable = true, example = "getty") String listeningAlongWith,
         @Schema(description = "The server's clock when this was sent. The position is `serverTime` minus `nowPlaying.at`", example = "2026-11-29T18:04:31.412Z") Instant serverTime
 ) {
     // The listening sections and compatibility, which ProfileListeningService loads and caches. A null match leaves
@@ -49,15 +50,16 @@ public record UserProfile(
                 match == null ? null : match.compatibility(),
                 match == null ? null : match.sharedArtists(),
                 match == null ? null : match.sharedTags(),
-                userId, nowPlaying, canListenAlong, serverTime);
+                userId, nowPlaying, canListenAlong, listeningAlongWith, serverTime);
     }
 
     // What the user is playing and whether the caller can listen along, which ListenAlongService works out
-    public UserProfile withNowPlaying(String userId, FriendListen nowPlaying, boolean canListenAlong, Instant serverTime) {
+    public UserProfile withNowPlaying(String userId, FriendListen nowPlaying, boolean canListenAlong,
+                                      String listeningAlongWith, Instant serverTime) {
         return new UserProfile(username, pfpUrl, bannerUrl, profileDetails, playlists,
                 recentPlays, topArtists, topAlbums, favoriteArtists, isMe, isFollowing, followingMe, canViewFollows,
                 followersCount, followingCount, uploadsCount, compatibility, sharedArtists, sharedTags,
-                userId, nowPlaying, canListenAlong, serverTime);
+                userId, nowPlaying, canListenAlong, listeningAlongWith, serverTime);
     }
 
     public static String compactCount(int count) {

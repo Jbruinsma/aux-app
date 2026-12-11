@@ -12,6 +12,7 @@ import com.aux_app.entity.UserEntity;
 import com.aux_app.repository.FollowRepository;
 import com.aux_app.repository.MusicPieceRepository;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -49,14 +50,18 @@ public class FriendsService {
     private final LiveEventService liveEvents;
     private final NowPlayingService nowPlaying;
     private final ApplicationEventPublisher events;
+    // Lazy: ListenAlongService needs this service too
+    private final ObjectProvider<ListenAlongService> listenAlong;
 
     public FriendsService(FollowRepository follows, MusicPieceRepository musicPieces, LiveEventService liveEvents,
-                          NowPlayingService nowPlaying, ApplicationEventPublisher events) {
+                          NowPlayingService nowPlaying, ApplicationEventPublisher events,
+                          ObjectProvider<ListenAlongService> listenAlong) {
         this.follows = follows;
         this.musicPieces = musicPieces;
         this.liveEvents = liveEvents;
         this.nowPlaying = nowPlaying;
         this.events = events;
+        this.listenAlong = listenAlong;
     }
 
     // The server's clock, sent next to `nowPlaying.at` so a client works out the position without trusting its own
@@ -138,8 +143,10 @@ public class FriendsService {
                     : listen(pieces.get(row.getMusicPieceId()), Instant.ofEpochMilli(row.getPlayedAt()));
             Instant lastActiveAt = l.visible() ? latest(nowPlaying.lastActiveAt(row.getInternalUserId()),
                     last == null ? null : last.at()) : null;
+            ListenAlongService along = listenAlong.getIfAvailable();
+            String alongWith = l.visible() && along != null ? along.hostUsername(row.getInternalUserId()) : null;
             return new Friend(row.getUserId(), row.getUsername(), row.getPfpUrl(), l.online(), now, last,
-                    l.canListenAlong(), lastActiveAt);
+                    l.canListenAlong(), alongWith, lastActiveAt);
         }).sorted(ORDER).toList();
     }
 

@@ -15,12 +15,14 @@ const START_ERRORS = {
   LISTEN_ALONG_OFF: (name) => `${name} turned Listen Along off.`,
   FRIEND_NOT_FOUND: (name) => `You can't listen along with ${name}.`,
   LISTENING_ALONG_WITH_YOU: (name) => `${name} is listening along with you, so you can't listen along with them.`,
+  HOST_LISTENING_ALONG: (name) => `${name} is listening along with someone else. Listen along with them instead.`,
 }
 const ENDED = {
   STOPPED: (name) => `Stopped Listening Along with ${name}. The song keeps playing.`,
   FRIEND_TURNED_OFF: (name) => `${name} turned Listen Along off. The song keeps playing.`,
   NOT_FRIENDS: (name) => `You can no longer listen along with ${name}. The song keeps playing.`,
   OFFLINE: (name) => `Listen Along with ${name} ended while you were offline.`,
+  HOST_LISTENING_ALONG: (name) => `${name} started listening along with someone else. The song keeps playing.`,
 }
 
 // Listen Along: plays someone's song from where they are, then follows them (a new song, a pause, a seek). The backend

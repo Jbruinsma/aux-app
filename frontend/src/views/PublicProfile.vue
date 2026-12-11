@@ -77,6 +77,7 @@
                 @click="along.stop()"
               >Stop Listening Along</button>
               <p v-else-if="along.isListeningToYou(profile)" class="along-note">{{ profile.username }} is listening along with you.</p>
+              <p v-else-if="profile.listeningAlongWith" class="along-note">Listening Along with {{ profile.listeningAlongWith }}</p>
               <button
                 v-else-if="profile.canListenAlong"
                 type="button"
@@ -329,7 +330,7 @@ async function refreshNowPlaying() {
   try {
     const data = await fetchAPI(`${API_BASE_URL}/api/users/${encodeURIComponent(requested)}/now-playing`, { notifyOnError: false })
     if (requested === username.value && profile.value) {
-      profile.value = { ...profile.value, nowPlaying: data?.nowPlaying ?? null, canListenAlong: Boolean(data?.canListenAlong) }
+      profile.value = { ...profile.value, nowPlaying: data?.nowPlaying ?? null, canListenAlong: Boolean(data?.canListenAlong), listeningAlongWith: data?.listeningAlongWith ?? null }
     }
   } catch {
     // The page keeps what it has

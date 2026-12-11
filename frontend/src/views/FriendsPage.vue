@@ -26,6 +26,16 @@
           <button type="button" class="btn secondary small" :aria-label="`Stop Listening Along with ${along.friend.username}`" @click="along.stop()">Stop</button>
         </div>
 
+        <div v-if="myListeners.length" class="along-bar" role="status">
+          <span class="stack" aria-hidden="true">
+            <template v-for="person in myListeners.slice(0, 3)" :key="person.username">
+              <img v-if="person.pfpUrl" class="av small" :src="resolveCoverURL(person.pfpUrl)" alt="" loading="lazy" decoding="async" />
+              <span v-else class="av small">{{ initial(person) }}</span>
+            </template>
+          </span>
+          <span class="along-title">{{ names(myListeners) }} {{ myListeners.length === 1 ? 'is' : 'are' }} listening along with you</span>
+        </div>
+
         <EmptyState v-if="list.error && !list.items.length" tone="error" icon="users" :title="list.error" text="Check your connection, then try again.">
           <button type="button" class="btn secondary" @click="load()">Try again</button>
         </EmptyState>
@@ -43,7 +53,7 @@
             <section v-if="live.length" class="group live" aria-labelledby="friends-live">
               <h2 id="friends-live">Listening Now</h2>
               <ul class="grid">
-                <li v-for="friend in live" :key="friend.userId" class="fr" :class="{ along: isAlong(friend) }">
+                <li v-for="friend in liveCards" :key="friend.userId" class="fr" :class="{ along: isAlong(friend) }">
                   <div class="art">
                     <!-- The cover opens the song like its title does, so only the title is a tab stop -->
                     <router-link class="cover-link" :to="pieceRoute(friend.nowPlaying.musicPiece)" tabindex="-1" aria-hidden="true">
@@ -77,11 +87,24 @@
                     </p>
                   </div>
 
+                  <div v-if="joinersOf(friend).length" class="joiners">
+                    <span class="stack" aria-hidden="true">
+                      <template v-for="person in joinersOf(friend).slice(0, 3)" :key="person.userId">
+                        <img v-if="person.pfpUrl" class="av tiny" :src="resolveCoverURL(person.pfpUrl)" alt="" loading="lazy" decoding="async" />
+                        <span v-else class="av tiny">{{ initial(person) }}</span>
+                      </template>
+                    </span>
+                    <span class="joiners-text">{{ names(joinersOf(friend)) }} listening along</span>
+                  </div>
+
                   <div v-if="isAlong(friend)" class="act">
                     <span class="badge">You're Listening Along</span>
                   </div>
                   <div v-else-if="along.isListeningToYou(friend)" class="act">
                     <span class="badge">Listening Along with You</span>
+                  </div>
+                  <div v-else-if="friend.listeningAlongWith" class="act">
+                    <span class="badge">Listening Along with {{ friend.listeningAlongWith }}</span>
                   </div>
                   <div v-else-if="friend.canListenAlong" class="act">
                     <button
@@ -137,6 +160,7 @@ import { resolveCoverURL } from '@/utils/display.js'
 import { FRIENDS_PAGE, fetchFriendActivity, fetchFriends, fetchFriendsUpTo, friendStatus, mergeActivity, sortFriends, uniqueFriends } from '@/utils/friends.js'
 import { useEventsStore } from '@/stores/events.js'
 import { useListenAlongStore } from '@/stores/listenAlong.js'
+import { useUserStore } from '@/stores/user.js'
 
 // /friends: people you follow who follow you back (GET /api/users/me/friends). Big cards for those listening now,
 // then what friends have been playing (the newest one shown big when nobody is listening), people with similar taste,
@@ -163,6 +187,21 @@ const countText = computed(() => {
 })
 
 const live = computed(() => list.items.filter((friend) => friend.nowPlaying))
+// Someone listening along shows on the card of whoever they follow (or in the bar when that's you), not as a card of
+// their own: a group listening together is one card, not one per person playing the same song
+const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase()
+const me = computed(() => useUserStore().userData?.username)
+const liveCards = computed(() => live.value.filter((friend) =>
+  !same(friend.listeningAlongWith, me.value) && !live.value.some((host) => same(friend.listeningAlongWith, host.username))))
+function joinersOf(host) {
+  return live.value.filter((friend) => same(friend.listeningAlongWith, host.username))
+}
+const myListeners = computed(() => events.listeners?.listeners ?? [])
+function names(people) {
+  const all = people.map((person) => person.username)
+  if (all.length <= 2) return all.join(' and ')
+  return `${all.slice(0, 2).join(', ')} and ${all.length - 2} more`
+}
 const quiet = computed(() => list.items.filter((friend) => !friend.nowPlaying && !friend.lastPlayed))
 const online = computed(() => new Set(list.items.filter((friend) => friend.isOnline).map((friend) => friend.userId)))
 const activity = ref([])
@@ -296,6 +335,12 @@ h2 { font: 700 20px/28px var(--font-sans); margin: 0 0 var(--space-3); }
 .ti, .ar { max-width: 100%; overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .ti:hover, .ar:hover { text-decoration: underline; }
 .act { align-items: center; display: flex; }
+.stack { display: flex; flex: none; }
+.stack .av:not(:first-child) { margin-left: -10px; }
+.stack .av { box-shadow: 0 0 0 2px var(--surface-alt); }
+.av.tiny { flex: none; font-size: 11px; height: 24px; width: 24px; }
+.joiners { align-items: center; color: var(--ink-muted); display: flex; flex: 0 0 100%; font: 500 13px/18px var(--font-sans); gap: var(--space-2); min-width: 0; order: 3; padding: var(--space-2) var(--space-3) 0; }
+.joiners-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { background: var(--purple-soft); border-radius: var(--radius-pill); color: var(--link); font: 600 13px/20px var(--font-sans); padding: 2px var(--space-3); }
 
 /* Listening now: a big cover with the song across the bottom of it, and who underneath */

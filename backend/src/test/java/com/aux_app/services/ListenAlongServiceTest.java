@@ -35,7 +35,8 @@ class ListenAlongServiceTest {
     private final Set<FollowId> followPairs = new HashSet<>();
     private final Map<String, UserEntity> byName = new HashMap<>();
     private final ListenAlongService service = new ListenAlongService(users, follows, mock(MusicPieceRepository.class),
-            nowPlaying, live, mock(FriendsService.class));
+            nowPlaying, live, mock(FriendsService.class),
+            mock(org.springframework.context.ApplicationEventPublisher.class));
 
     private final UserEntity amy = user("amy");
     private final UserEntity ben = user("ben");
@@ -68,12 +69,18 @@ class ListenAlongServiceTest {
     }
 
     @Test
-    void noLoops() {
+    void noLoopsOrChains() {
         service.start(amy, "ben");
         assertEquals("LISTENING_ALONG_WITH_YOU", code(() -> service.start(ben, "amy")));
+        // amy is following ben, so cal can't follow amy
+        assertEquals("HOST_LISTENING_ALONG", code(() -> service.start(cal, "amy")));
+        assertEquals("ben", service.hostUsername("amy"));
+        assertNull(service.hostUsername("ben"));
+
+        // ben goes to listen along with cal: amy would be two steps behind, so her session ends
         service.start(ben, "cal");
-        // cal -> amy would close amy -> ben -> cal -> amy
-        assertEquals("LISTENING_ALONG_WITH_YOU", code(() -> service.start(cal, "amy")));
+        assertEquals("HOST_LISTENING_ALONG", service.state("amy").endedReason());
+        assertEquals("cal", service.state("ben").username());
     }
 
     @Test

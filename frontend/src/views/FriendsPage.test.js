@@ -179,3 +179,22 @@ it('replaces a friend\'s row from the friends event and keeps the order', async 
   expect(wrapper.findAll('.fr')[0].text()).toContain('Alright')
   expect(fetchAPI).toHaveBeenCalledTimes(calls)
 })
+
+it('shows a group listening together as one card, and who is listening along with you in a bar', async () => {
+  const song = piece('m1', 'Violent Crimes', 'Kanye West')
+  const along = (username, host) => ({ ...friend(username, { online: true, now: song }), listeningAlongWith: host })
+  const people = [friend('getty', { online: true, now: song }), along('ExO', 'getty'), along('burner', 'getty'), along('cal', 'someone_else'), along('dee', 'me')]
+  const { useUserStore } = await import('@/stores/user.js')
+  useUserStore().login({ userId: 'u_me', username: 'me', onboardingStep: 'DONE' }, 'token')
+  useEventsStore().listeners = { listeners: [{ userId: 'u_dee', username: 'dee', pfpUrl: null }] }
+  await render({ totalResults: people.length, friends: people })
+
+  const cards = wrapper.findAll('.live .fr')
+  expect(cards.map((card) => card.get('.name').text())).toEqual(['getty', 'cal'])
+  expect(cards[0].get('.joiners-text').text()).toBe('ExO and burner listening along')
+  expect(cards[0].find('.act button').exists()).toBe(true)
+  // A friend following someone who isn't on the page can't be followed in turn
+  expect(cards[1].find('.act button').exists()).toBe(false)
+  expect(cards[1].get('.badge').text()).toBe('Listening Along with someone_else')
+  expect(wrapper.get('.along-bar').text()).toContain('dee is listening along with you')
+})

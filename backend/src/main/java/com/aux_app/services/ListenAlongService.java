@@ -13,6 +13,7 @@ import com.aux_app.repository.MusicPieceRepository;
 import com.aux_app.repository.UserRepository;
 import com.aux_app.services.LiveEventService.Section;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -36,7 +37,7 @@ import java.util.stream.Collectors;
 @Service
 public class ListenAlongService {
 
-    public enum EndedReason { STOPPED, FRIEND_TURNED_OFF, NOT_FRIENDS, OFFLINE }
+    public enum EndedReason { STOPPED, FRIEND_TURNED_OFF, NOT_FRIENDS, OFFLINE, HOST_LISTENING_ALONG }
 
     // listener -> host (internal ids). LinkedHashMap keeps the listeners event in start order; guarded by `this`
     private final Map<String, String> hosts = new LinkedHashMap<>();
@@ -52,15 +53,18 @@ public class ListenAlongService {
     private final NowPlayingService nowPlaying;
     private final LiveEventService liveEvents;
     private final FriendsService friends;
+    private final ApplicationEventPublisher events;
 
     public ListenAlongService(UserRepository users, FollowRepository follows, MusicPieceRepository musicPieces,
-                              NowPlayingService nowPlaying, LiveEventService liveEvents, FriendsService friends) {
+                              NowPlayingService nowPlaying, LiveEventService liveEvents, FriendsService friends,
+                              ApplicationEventPublisher events) {
         this.users = users;
         this.follows = follows;
         this.musicPieces = musicPieces;
         this.nowPlaying = nowPlaying;
         this.liveEvents = liveEvents;
         this.friends = friends;
+        this.events = events;
     }
 
     // ---- Who may see and listen along ----
@@ -110,15 +114,19 @@ public class ListenAlongService {
             throw new AuxException(HttpStatus.FORBIDDEN, "LISTEN_ALONG_OFF",
                     "They turned listening along off", "username");
         }
-        // Following around a loop (they, or someone they follow, already follows the caller) would leave every player
-        // waiting on the next one
-        // (starts are refused before they'd close a loop, so the walk always ends)
-        for (String next = host.getUserId(); next != null; next = hosts.get(next)) {
-            if (next.equals(caller.getUserId())) {
-                throw new AuxException(HttpStatus.CONFLICT, "LISTENING_ALONG_WITH_YOU",
-                        "They're already listening along with you", "username");
-            }
+        // No chains: everyone listens along with someone who's playing their own music. Joining someone who is
+        // listening along would put the caller one step behind, and a chain back to the caller would never play
+        String hostsHost = hosts.get(host.getUserId());
+        if (caller.getUserId().equals(hostsHost)) {
+            throw new AuxException(HttpStatus.CONFLICT, "LISTENING_ALONG_WITH_YOU",
+                    "They're already listening along with you", "username");
         }
+        if (hostsHost != null) {
+            throw new AuxException(HttpStatus.CONFLICT, "HOST_LISTENING_ALONG",
+                    "They're listening along with someone else", "username");
+        }
+        // The caller's own listeners would end up two steps behind, so their sessions end
+        for (String listener : listenersOf(caller.getUserId())) end(listener, EndedReason.HOST_LISTENING_ALONG);
 
         String previous = hosts.put(caller.getUserId(), host.getUserId());
         endedReasons.remove(caller.getUserId());
@@ -127,6 +135,7 @@ public class ListenAlongService {
         if (previous != null) hostsToRefresh.add(previous);
         liveEvents.refresh(hostsToRefresh, Set.of(Section.LISTENERS));
         liveEvents.refresh(Set.of(caller.getUserId()), Set.of(Section.LISTEN_ALONG));
+        events.publishEvent(new FriendsService.ListeningChanged(caller.getUserId()));
         return new ListenAlong(host.getUsername(), FriendsService.serverTime(), nowPlayingFor(host, caller.getUserId()), null);
     }
 
@@ -144,6 +153,21 @@ public class ListenAlongService {
         offlineLastSweep.remove(listenerId);
         liveEvents.refresh(Set.of(listenerId), Set.of(Section.LISTEN_ALONG));
         liveEvents.refresh(Set.of(host), Set.of(Section.LISTENERS));
+        events.publishEvent(new FriendsService.ListeningChanged(listenerId));
+    }
+
+    // Who `owner` is listening along with, as `viewerId` may see it
+    public @Nullable String listeningAlongWithFor(UserEntity owner, @Nullable String viewerId) {
+        return canSee(owner, viewerId) ? hostUsername(owner.getUserId()) : null;
+    }
+
+    // The username of whoever `listenerId` (internal id) is listening along with, or null
+    public @Nullable String hostUsername(String listenerId) {
+        String hostId;
+        synchronized (this) {
+            hostId = hosts.get(listenerId);
+        }
+        return hostId == null ? null : users.findById(hostId).map(UserEntity::getUsername).orElse(null);
     }
 
     // Called before the listener's own now-playing report is stored. Playing something the host isn't (or just

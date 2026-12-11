@@ -209,14 +209,15 @@ public class UserController {
         return userProfile.withListening(sections.recentPlays(), sections.topArtists(), sections.topAlbums(),
                         sections.favoriteArtists(), sections.compatibility())
                 .withNowPlaying(owner.getPublicId(), listenAlong.nowPlayingFor(owner, userId),
-                        listenAlong.canListenAlong(owner, userId), FriendsService.serverTime());
+                        listenAlong.canListenAlong(owner, userId), listenAlong.listeningAlongWithFor(owner, userId),
+                        FriendsService.serverTime());
     }
 
     @GetMapping("/{username}/now-playing")
     @Operation(
             summary = "Get what a user is playing",
             description = """
-                    Public; a token is optional. The profile's `nowPlaying`, `canListenAlong` and `serverTime` on their
+                    Public; a token is optional. The profile's `nowPlaying`, `canListenAlong`, `listeningAlongWith` and `serverTime` on their
                     own, for checking every few seconds while listening along with someone who isn't a friend (friends
                     come in the `listen-along` event).
                     """)
@@ -232,7 +233,7 @@ public class UserController {
         }
         String userId = user == null ? null : user.getUserId();
         return new UserNowPlaying(listenAlong.nowPlayingFor(owner, userId), listenAlong.canListenAlong(owner, userId),
-                FriendsService.serverTime());
+                listenAlong.listeningAlongWithFor(owner, userId), FriendsService.serverTime());
     }
 
     @GetMapping("/{username}/music-pieces")
@@ -532,12 +533,14 @@ public class UserController {
                     something else (`PUT /api/users/me/now-playing`), when the user's privacy or a follow change
                     leaves the caller out, or when the caller stays offline (no open event stream) for about 30
                     seconds. The user gets a `listeners` event.
+                    No chains: someone listening along can't be listened along with, and anyone listening along with
+                    the caller is stopped (`endedReason` `HOST_LISTENING_ALONG`) when the caller starts.
                     """)
     @ApiResponse(responseCode = "200", description = "Listening along")
     @ApiResponse(responseCode = "400", description = "Missing `username` (code INVALID_FIELD)")
     @ApiResponse(responseCode = "403", description = "A friend whose privacy leaves the caller out (code LISTEN_ALONG_OFF)")
     @ApiResponse(responseCode = "404", description = "No such user, the caller themselves, or someone who isn't a friend and whose privacy leaves the caller out (code FRIEND_NOT_FOUND)")
-    @ApiResponse(responseCode = "409", description = "They're already listening along with the caller, directly or through others (code LISTENING_ALONG_WITH_YOU)")
+    @ApiResponse(responseCode = "409", description = "They're listening along with the caller (code LISTENING_ALONG_WITH_YOU), or with someone else (code HOST_LISTENING_ALONG)")
     public ListenAlong startListenAlong(@CurrentUser UserEntity user, @Valid @RequestBody ListenAlongStart start) {
         return listenAlong.start(user, start.username());
     }

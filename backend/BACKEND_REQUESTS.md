@@ -17,7 +17,7 @@ ______________________________________________________
 
 ## Smaller copies of every image, for lists and thumbnails
 
-**Built (Mo, 2026-12-10), waiting to be deployed and backfilled.** The app is slow on iPhone because every cover and
+**Built (Mo, 2026-12-10). Deployed and backfilled 2026-12-11: all 425 stored images have a small copy (a cover went from 110 KB to 24 KB). Ready for the frontend.** The app is slow on iPhone because every cover and
 profile picture is served at up to 1000 × 1000 (about 100 to 190 KB) but lists show them at 48 to 96 px, so a screen
 with 30 songs downloads about 4 MB and decodes 30 full-size bitmaps.
 
@@ -35,10 +35,8 @@ What the code now does (`UploadService`, `ThumbnailBackfill`):
 - No API change: every `...Url` field is unchanged. `UploadServiceTest` covers the size, no-upscaling, and which
   images get a copy.
 
-**Still to do, in this order:**
+**Still to do:**
 
-1. Deploy, then run the backfill once. Check one with `curl -I` on a `_256.webp` URL (expect 200 and about 10 KB).
-2. Tell Mo it's done. The frontend then inserts `_256` before `.webp` for images shown at 120 px or less, and falls
-   back to the full image if the small one fails to load. It isn't switched on yet: until the copies exist, every
-   list image would 404 first and be slower than today.
-3. Delete this section.
+1. Frontend: insert `_256` before `.webp` for images shown at 120 px or less, falling back to the full image if the
+   small one fails to load. Every image stored from now on gets its copy at upload, so nothing 404s.
+2. Delete this section.

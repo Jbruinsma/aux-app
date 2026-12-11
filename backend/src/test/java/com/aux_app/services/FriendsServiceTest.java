@@ -49,7 +49,7 @@ class FriendsServiceTest {
         when(musicPieces.findOverviews(anyList(), any())).thenReturn(List.of(overview("m_a"), overview("m_b")));
 
         FriendsService service = new FriendsService(follows, musicPieces, live, nowPlaying,
-                mock(ApplicationEventPublisher.class));
+                mock(ApplicationEventPublisher.class), noListenAlong());
         UserEntity me = user();
         FriendsResponse all = service.list(me, 50, 0);
 
@@ -87,7 +87,7 @@ class FriendsServiceTest {
         when(musicPieces.findOverviews(anyList(), any())).thenReturn(List.of(overview("m_a"), overview("m_b")));
 
         FriendsService service = new FriendsService(follows, musicPieces, live, nowPlaying,
-                mock(ApplicationEventPublisher.class));
+                mock(ApplicationEventPublisher.class), noListenAlong());
         Friend h = service.friend("me", "i_hidden").orElseThrow();
         assertNull(h.nowPlaying());
         assertNull(h.lastPlayed());
@@ -126,5 +126,10 @@ class FriendsServiceTest {
         UserEntity user = mock(UserEntity.class);
         when(user.getUserId()).thenReturn("me");
         return user;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static org.springframework.beans.factory.ObjectProvider<ListenAlongService> noListenAlong() {
+        return mock(org.springframework.beans.factory.ObjectProvider.class);
     }
 }

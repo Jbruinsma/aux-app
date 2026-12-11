@@ -62,7 +62,7 @@ public interface UserRepository extends JpaRepository<UserEntity, String> {
                 UserProfile.compactCount(first.getFollowingCount()),
                 UserProfile.compactCount(first.getUploadsCount()),
                 null, null, null, // compatibility: likewise
-                null, null, false, null); // now playing: added by the controller (ListenAlongService)
+                null, null, false, null, null); // now playing: added by the controller (ListenAlongService)
     }
 
     private static @NonNull List<ProfilePlaylist> formatPlaylists(List<ProfileRow> rows) {
