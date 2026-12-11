@@ -190,11 +190,11 @@ const openLabel = computed(() => `Open player: ${title.value}${props.piece?.arti
 const menuItems = computed(() => {
   const items = []
   if (props.piece?.artist && props.piece?.artistId) {
-    items.push({ key: 'artist', label: 'Go to artist', sub: props.piece.artist, to: { name: 'Artist', params: { artistId: props.piece.artistId } } })
+    items.push({ key: 'artist', label: 'Go to Artist', sub: props.piece.artist, to: { name: 'Artist', params: { artistId: props.piece.artistId } } })
   }
-  if (props.playlistLink) items.push({ key: 'playlist', label: 'Go to playlist', sub: props.playlistLink.name, to: props.playlistLink.to })
+  if (props.playlistLink) items.push({ key: 'playlist', label: 'Go to Playlist', sub: props.playlistLink.name, to: props.playlistLink.to })
   if (props.uploader) {
-    items.push({ key: 'uploader', label: 'Go to uploader', sub: props.uploader.username, to: { name: 'Profile', params: { username: props.uploader.username } } })
+    items.push({ key: 'uploader', label: 'Go to Uploader', sub: props.uploader.username, to: { name: 'Profile', params: { username: props.uploader.username } } })
   }
   return items
 })

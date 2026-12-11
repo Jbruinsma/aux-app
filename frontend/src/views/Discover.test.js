@@ -119,3 +119,17 @@ it('uses a song the player restores while the page is still looking for one', as
   expect(fetchAPI).toHaveBeenCalledWith(expect.stringContaining('/api/music-pieces/mrestored/discover'), { notifyOnError: false })
   expect(wrapper.find('.viewport').exists()).toBe(true)
 })
+
+it('moves on to the next latest song when the newest one cannot be used', async () => {
+  route.params = {}
+  useMusicStore().currentMusicPiece = { ...useMusicStore().currentMusicPiece, uuid: 'mprivate' }
+  useEventsStore().recents = { recents: [{ musicPiece: piece('private') }, { musicPiece: piece('ok') }] }
+  fetchAPI.mockImplementation(async (url) => {
+    if (url.includes('/mprivate/')) throw { status: 404, code: 'MUSIC_PIECE_NOT_FOUND' }
+    return response(8)
+  })
+  await render()
+  const asked = fetchAPI.mock.calls.map(([url]) => url.match(/music-pieces\/(\w+)\/discover/)?.[1]).filter(Boolean)
+  expect(asked).toEqual(['mprivate', 'mok'])
+  expect(wrapper.find('.viewport').exists()).toBe(true)
+})

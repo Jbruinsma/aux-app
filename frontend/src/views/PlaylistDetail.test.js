@@ -79,9 +79,9 @@ it('keeps Manage access and Delete for the owner only', async () => {
   await render()
   await wrapper.get('button[aria-label="More options"]').trigger('click')
   const menu = wrapper.get('#playlist-menu').text()
-  expect(menu).toContain('Edit playlist')
-  expect(menu).not.toContain('Manage access')
-  expect(menu).not.toContain('Delete playlist')
+  expect(menu).toContain('Edit Playlist')
+  expect(menu).not.toContain('Manage Access')
+  expect(menu).not.toContain('Delete Playlist')
   expect(wrapper.get('.editors').text()).toContain('pal')
 })
 
@@ -143,15 +143,15 @@ it('gives listeners a row menu with Discover but not Remove', async () => {
   await render()
   await wrapper.get('button[aria-label="More options for Song 1"]').trigger('click')
   const menu = wrapper.get('#track-menu-m1').text()
-  expect(menu).toContain('Discover similar songs')
-  expect(menu).not.toContain('Remove from playlist')
+  expect(menu).toContain('Discover Similar Songs')
+  expect(menu).not.toContain('Remove From Playlist')
 })
 
 it('offers Discover above Remove to editors, and no Discover on unavailable songs', async () => {
   fetchAPI.mockResolvedValue(playlist({ access: 'EDITOR', musicPieces: [track(1), { ...track(2), isAvailable: false }] }))
   await render()
   await wrapper.get('button[aria-label="More options for Song 1"]').trigger('click')
-  expect(wrapper.findAll('#track-menu-m1 li').map((item) => item.text())).toEqual(['Discover similar songs', 'Remove from playlist'])
+  expect(wrapper.findAll('#track-menu-m1 li').map((item) => item.text())).toEqual(['Discover Similar Songs', 'Remove From Playlist'])
   await wrapper.get('button[aria-label="More options for Song 2"]').trigger('click')
   expect(wrapper.get('#track-menu-m2').text()).not.toContain('Discover')
 })
@@ -174,7 +174,7 @@ it.each([null, { status: 404, code: 'PLAYLIST_NOT_FOUND' }])('closes deletion, r
   dialog.showModal = vi.fn()
   dialog.close = vi.fn()
   await wrapper.get('button[aria-label="More options"]').trigger('click')
-  await wrapper.findAll('#playlist-menu button').find((b) => b.text() === 'Delete playlist').trigger('click')
+  await wrapper.findAll('#playlist-menu button').find((b) => b.text() === 'Delete Playlist').trigger('click')
   await wrapper.get('.confirm-actions .primary').trigger('click')
   await flushPromises()
   expect(request).toHaveBeenCalledWith('DELETE', expect.stringContaining('/api/playlists/p1'), undefined, { notifyOnError: false })
@@ -212,14 +212,14 @@ it('keeps the dialog open on a server failure and leaves a different playlist pl
 
 it.each([
   ['LISTENER', []],
-  ['EDITOR', ['Add music', 'Edit playlist']],
-  ['OWNER', ['Add music', 'Edit playlist', 'Manage access', 'Delete playlist']],
+  ['EDITOR', ['Add Music', 'Edit Playlist']],
+  ['OWNER', ['Add Music', 'Edit Playlist', 'Manage Access', 'Delete Playlist']],
 ])('gives %s Leave playlist unless they own it', async (access, editItems) => {
   fetchAPI.mockResolvedValue(playlist({ access }))
   await render()
   await wrapper.get('button[aria-label="More options"]').trigger('click')
   const items = wrapper.findAll('#playlist-menu .menu-item').map((item) => item.text())
-  expect(items).toEqual(access === 'OWNER' ? editItems : [...editItems, 'Leave playlist'])
+  expect(items).toEqual(access === 'OWNER' ? editItems : [...editItems, 'Leave Playlist'])
 })
 
 async function leave() {
@@ -228,7 +228,7 @@ async function leave() {
   dialog.showModal = vi.fn()
   dialog.close = vi.fn()
   await wrapper.get('button[aria-label="More options"]').trigger('click')
-  await wrapper.findAll('#playlist-menu button').find((b) => b.text() === 'Leave playlist').trigger('click')
+  await wrapper.findAll('#playlist-menu button').find((b) => b.text() === 'Leave Playlist').trigger('click')
   expect(dialog.showModal).toHaveBeenCalled()
   await wrapper.findAll('dialog')[1].get('.confirm-actions .primary').trigger('click')
   await flushPromises()
@@ -295,7 +295,7 @@ it('grays out an unavailable song: labeled, not playable, still removable by edi
   expect(playPlaylist).toHaveBeenLastCalledWith('p1', { start: 'm2', name: 'Mix', ownerUsername: 'owner' })
 
   await wrapper.get('button[aria-label="More options for Song 1"]').trigger('click')
-  expect(wrapper.get('#track-menu-m1').text()).toContain('Remove from playlist')
+  expect(wrapper.get('#track-menu-m1').text()).toContain('Remove From Playlist')
 })
 
 it("links each song's artist to the artist page, outside the Play button", async () => {
