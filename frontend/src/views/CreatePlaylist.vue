@@ -59,6 +59,7 @@
               aria-describedby="name-hint"
             />
             <p id="name-hint" class="hint">{{ name.length }} / {{ NAME_MAX }} characters</p>
+            <p v-if="songId" class="hint song-note">It will start with {{ songName ? `"${songName}"` : 'the song you picked' }}.</p>
 
             <label class="check">
               <input v-model="isPublic" type="checkbox" aria-describedby="public-hint" />
@@ -139,7 +140,7 @@
 import { useNotificationStore } from '@/stores/notification.js'
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import StepBanner from '@/components/StepBanner.vue'
@@ -148,6 +149,7 @@ import TagPicker from '@/components/TagPicker.vue'
 import { appendTags, isTagsError, tagsErrorMessage } from '@/utils/tags.js'
 import { resolveCoverURL } from '@/utils/display.js'
 import { inviteMember } from '@/utils/playlist.js'
+import { addPiecesToPlaylist } from '@/utils/music.js'
 import { postToAPI } from '@/utils/api.js'
 import { API_BASE_URL } from '@/utils/variables.js'
 import { PHOTO_ERRORS, photoProblem } from '@/utils/photo.js'
@@ -158,7 +160,11 @@ import { useUserStore } from '@/stores/user.js'
 const NAME_MAX = 36
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
+// Coming from a song's menu: "New Playlist" brings the song along, added once the playlist exists
+const songId = typeof route.query?.add === 'string' ? route.query.add : ''
+const songName = typeof route.query?.addName === 'string' ? route.query.addName : ''
 const notification = useNotificationStore()
 
 // The steps only live on this page; nothing reaches the server until "Create playlist" sends everything in one request
@@ -216,6 +222,17 @@ function removePerson(person) {
 
 // Invites need the new playlist's id, so they go out one by one after it exists. Failures don't undo the playlist;
 // the owner can retry from Manage access
+// The song that came with "New Playlist" in a song's menu. Never stops the playlist from being made
+async function addSong(playlistId) {
+  if (!songId) return false
+  try {
+    const result = await addPiecesToPlaylist(playlistId, [songId])
+    return result.addedCount > 0
+  } catch {
+    return false
+  }
+}
+
 async function sendInvites(playlistId) {
   const failed = []
   for (const person of people.value) {
@@ -268,8 +285,11 @@ async function createPlaylist() {
     appendTags(form, tags.value)
     const playlist = await postToAPI(`${API_BASE_URL}/api/playlists`, form)
     const failed = await sendInvites(playlist.playlistId)
+    const songAdded = await addSong(playlist.playlistId)
     if (failed.length) notification.error(`Playlist created, but the invite to ${failed.join(', ')} didn't send. Try again from Manage access.`)
     else if (people.value.length) notification.success(people.value.length === 1 ? 'Playlist created and invite sent.' : 'Playlist created and invites sent.')
+    else if (songAdded) notification.success(songName ? `Playlist created with "${songName}".` : 'Playlist created with your song.')
+    else if (songId) notification.neutral("Playlist created, but the song couldn't be added. Add it from the song's page.")
     else notification.success('Playlist created.')
     finishing.value = true
     await nextTick()
@@ -317,6 +337,7 @@ h1:focus { outline: none; }
 .input { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); color: var(--ink); font: 400 16px/24px var(--font-sans); padding: 8px 12px; }
 .hint { color: var(--ink-muted); font: 500 12px/16px var(--font-sans); margin: 0; }
 .hint + .check { margin-top: var(--space-3); }
+.song-note { margin-top: var(--space-2); }
 .check { align-items: center; cursor: pointer; display: flex; font: 600 14px/20px var(--font-sans); gap: var(--space-2); }
 .check input { accent-color: var(--primary); height: 16px; margin: 0; width: 16px; }
 .error { color: var(--danger); font: 500 14px/20px var(--font-sans); margin: 0; }

@@ -205,3 +205,21 @@ it('lists every artist A to Z, a page at a time', async () => {
   expect(names()).toEqual(['Artist 1', 'Artist 2', 'Artist 3'])
   expect(section('artists-heading').find('button.more').exists()).toBe(false)
 })
+
+it('opens a song from its result, and plays it from the button', async () => {
+  vi.useFakeTimers()
+  route.query = { category: 'MUSIC' }
+  backend({ '/api/tags': [], '/api/core/top': [], '/api/core/search': { results: [piece(1), piece(2)], totalResults: 2 } })
+  await render()
+  await wrapper.get('#explore-search').setValue('song')
+  await vi.advanceTimersByTimeAsync(400)
+  await flushPromises()
+  const links = wrapper.findAll('.song-link')
+  expect(links).toHaveLength(2)
+  expect(JSON.parse(links[1].attributes('data-to'))).toEqual({ name: 'Piece', params: { musicPieceId: 'm2' } })
+
+  const play = vi.spyOn(useMusicStore(), 'playPieces').mockImplementation(() => true)
+  await wrapper.findAll('.song-play')[1].trigger('click')
+  expect(play).toHaveBeenCalledWith(expect.any(Array), 1)
+  wrapper.unmount()
+})
