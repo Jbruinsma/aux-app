@@ -1,6 +1,7 @@
 <template>
   <div class="mobile-player">
     <div v-show="!open" class="mini">
+      <ListenersPill class="mini-listeners" variant="strip" />
       <button ref="miniOpenRef" type="button" class="mini-open" :aria-label="openLabel" @click="setOpen(true)">
         <img v-if="piece?.cover" class="mini-cover" :src="piece.cover" alt="" />
         <span v-else class="mini-cover cover-empty" aria-hidden="true">
@@ -87,6 +88,8 @@
         </div>
       </div>
 
+      <ListenersPill class="sheet-listeners" variant="full" />
+
       <div class="scrub">
         <input
           class="slider"
@@ -143,6 +146,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { resolveCoverURL } from '@/utils/display.js'
 import { useCoverColor } from '@/utils/coverColor.js'
+import ListenersPill from '@/components/ListenersPill.vue'
 
 const props = defineProps({
   piece: { type: Object, default: null },
@@ -289,8 +293,13 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.4; }
 .play:active { background: var(--purple-hover); }
 .cover-empty { align-items: center; background: var(--surface-alt); border: 1px solid var(--line); color: var(--ink-muted); display: flex; justify-content: center; }
 
-.mini { align-items: center; background: var(--surface-alt); border: 1px solid var(--line); border-radius: var(--radius-md); bottom: max(var(--space-2), calc(env(safe-area-inset-bottom, 0px) - var(--space-3))); display: flex; gap: var(--space-1); height: 64px; left: var(--space-2); overflow: hidden; padding: 0 var(--space-1) 0 var(--space-2); position: fixed; right: var(--space-2); z-index: 100; }
-.mini-open { align-items: center; background: none; border: 0; border-radius: var(--radius-sm); color: inherit; cursor: pointer; display: flex; flex: 1; gap: var(--space-3); min-width: 0; padding: 0; text-align: left; }
+.mini { align-items: center; background: var(--surface-alt); border: 1px solid var(--line); border-radius: var(--radius-md); bottom: max(var(--space-2), calc(env(safe-area-inset-bottom, 0px) - var(--space-3)), calc(var(--tab-bar-space, 0px) + var(--space-2))); display: flex; flex-wrap: wrap; gap: 0 var(--space-1); left: var(--space-2); min-height: 64px; overflow: hidden; padding: 0 var(--space-1) 0 var(--space-2); position: fixed; right: var(--space-2); z-index: 100; }
+.mini-open { align-items: center; background: none; border: 0; border-radius: var(--radius-sm); color: inherit; cursor: pointer; display: flex; flex: 1; gap: var(--space-3); height: 62px; min-width: 0; padding: 0; text-align: left; }
+/* Who's listening along takes a row of its own across the top */
+.mini-listeners { flex: 0 0 calc(100% + var(--space-2) + var(--space-1)); margin: 0 calc(-1 * var(--space-1)) 0 calc(-1 * var(--space-2)); }
+.sheet-listeners { align-self: flex-start; flex: none; margin-top: var(--space-3); max-width: 100%; }
+/* The cover gives up the room, so the controls stay on screen */
+.sheet:has(.sheet-listeners) .sheet-cover { width: min(100%, calc(100dvh - 464px)); }
 .mini-cover { border-radius: var(--radius-sm); flex: none; height: 44px; object-fit: cover; width: 44px; }
 .mini-text { display: flex; flex-direction: column; min-width: 0; }
 .mini-title { font: 600 16px/24px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

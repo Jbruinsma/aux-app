@@ -1,7 +1,11 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { beforeEach, afterEach, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import QueueView from '@/components/QueueView.vue'
+
+// The player views show who is listening along, which comes from a store
+beforeEach(() => setActivePinia(createPinia()))
 
 const Stub = { template: '<div />' }
 

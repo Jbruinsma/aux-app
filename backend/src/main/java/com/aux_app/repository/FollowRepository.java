@@ -84,6 +84,44 @@ public interface FollowRepository extends JpaRepository<FollowEntity, FollowId> 
             """, nativeQuery = true)
     List<FriendRow> findFriends(@Param("userId") String userId);
 
+    // The :limit latest plays of public pieces by the caller's friends (onboarded, and not hiding their listening),
+    // newest first. A friend playing a piece again moves it up instead of adding a row, so a song on repeat doesn't
+    // fill the list. played_at is millis when the app writes it, text in seeded rows.
+    // ponytail: ranks every play by every friend on each call; give it a time window if histories get long
+    @Query(value = """
+            WITH friends AS (
+                SELECT f.following_user_id AS user_id FROM follows f
+                JOIN follows back ON back.follower_user_id = f.following_user_id
+                                 AND back.following_user_id = f.follower_user_id
+                WHERE f.follower_user_id = :userId
+            ),
+            plays AS (
+                SELECT pe.user_id, mp.public_id,
+                       MAX(CASE typeof(pe.played_at) WHEN 'integer' THEN pe.played_at
+                                ELSE unixepoch(pe.played_at) * 1000 END) AS played_millis
+                FROM play_events pe
+                JOIN music_pieces mp ON mp.music_piece_id = pe.music_piece_id AND mp.is_public = 1
+                WHERE pe.user_id IN (SELECT user_id FROM friends)
+                GROUP BY pe.user_id, mp.music_piece_id
+            )
+            SELECT u.public_id AS userId, u.username AS username, u.profile_picture_url AS pfpUrl,
+                   p.public_id AS musicPieceId, p.played_millis AS playedAt
+            FROM plays p
+            JOIN users u ON u.user_id = p.user_id AND u.onboarding_step = 'DONE'
+                        AND u.listening_visibility <> 'NO_ONE'
+            ORDER BY p.played_millis DESC, u.user_id, p.public_id
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<ActivityRow> findFriendActivity(@Param("userId") String userId, @Param("limit") int limit);
+
+    interface ActivityRow {
+        String getUserId(); // public id
+        String getUsername();
+        String getPfpUrl();
+        String getMusicPieceId(); // public id
+        Long getPlayedAt(); // epoch millis
+    }
+
     // ---- Follower / following lists (newest follow first) ----
     // Keyset on (follow createdAt, listed user's internal id): pass the last row of the previous page, or nulls for the
     // first page. `viewerId` is the caller's internal id, or "" when signed out (matches nobody, so both flags are false).

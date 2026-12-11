@@ -23,6 +23,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         </div>
+        <ListenersPill variant="full" />
       </header>
 
       <div
@@ -122,6 +123,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { fetchLyrics, lineAt } from '@/utils/lyrics.js'
 import { useCoverColor } from '@/utils/coverColor.js'
+import ListenersPill from '@/components/ListenersPill.vue'
 import MarqueeText from '@/components/MarqueeText.vue'
 
 // The playing song's lyrics, from LRCLIB (src/utils/lyrics.js), matched by length. Timed lyrics follow the song with
@@ -257,7 +259,7 @@ function clock(seconds) {
 .note { display: flex; flex-direction: column; font: 500 16px/24px var(--font-sans); gap: var(--space-3); margin: 0 0 var(--space-4); opacity: 0.8; }
 .note p { margin: 0; }
 .note-title { font: 700 22px/30px var(--font-sans); opacity: 1; }
-/* Loading: a purple arrow eases round a faint ring (mockups/lyrics-loading.html, option B) */
+/* Loading: a purple arrow eases round a faint ring */
 .finding { align-items: center; display: flex; flex-direction: column; }
 .ring { height: 64px; margin-bottom: var(--space-6); position: relative; width: 64px; }
 .ring svg { inset: 0; position: absolute; }

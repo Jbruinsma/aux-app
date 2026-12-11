@@ -14,7 +14,7 @@
             <div class="section-head">
               <div>
                 <h2 id="recent-heading">Recent Listening</h2>
-                <p v-if="!recent.preview" class="meta">The last songs you played, newest first.</p>
+                <p class="meta">The last songs you played, newest first.</p>
               </div>
             </div>
 
@@ -37,13 +37,12 @@
                   v-for="item in recent.items"
                   :key="item.musicPiece.musicPieceId"
                   class="card"
-                  :class="{ playing: !recent.preview && isCurrent(item.musicPiece) }"
+                  :class="{ playing: isCurrent(item.musicPiece) }"
                 >
-                  <component
-                    :is="recent.preview ? 'span' : 'button'"
-                    :type="recent.preview ? null : 'button'"
+                  <button
+                    type="button"
                     class="card-main"
-                    :aria-label="recent.preview ? null : playLabel(item.musicPiece)"
+                    :aria-label="playLabel(item.musicPiece)"
                     @click="playRecent(item)"
                   >
                     <span class="card-art-wrap">
@@ -51,15 +50,15 @@
                       <span v-else class="card-art card-art-empty" aria-hidden="true">
                         <svg class="card-icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
                       </span>
-                      <span v-if="!recent.preview" class="card-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" /></svg></span>
+                      <span class="card-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" /></svg></span>
                     </span>
                     <span class="card-body card-body-top">
                       <span class="card-title">{{ item.musicPiece.name }}</span>
                     </span>
-                  </component>
+                  </button>
                   <span v-if="item.musicPiece.artistSummary?.artistName || item.musicPiece.uploader" class="card-sub">
                     <router-link
-                      v-if="!recent.preview && item.musicPiece.artistSummary?.artistName && item.musicPiece.artistSummary.artistId"
+                      v-if="item.musicPiece.artistSummary?.artistName && item.musicPiece.artistSummary.artistId"
                       class="card-meta card-artist"
                       :to="{ name: 'Artist', params: { artistId: item.musicPiece.artistSummary.artistId } }"
                     >{{ item.musicPiece.artistSummary.artistName }}</router-link>
@@ -71,7 +70,7 @@
                     </span>
                   </span>
                   <router-link
-                    v-if="!recent.preview && item.playlistId && item.playlistOwnerUsername"
+                    v-if="item.playlistId && item.playlistOwnerUsername"
                     class="card-playlist"
                     :to="{ name: 'Playlist', params: { username: item.playlistOwnerUsername, id: item.playlistId } }"
                   ><span class="card-from">From </span>{{ item.playlistName || 'a playlist' }}</router-link>
@@ -202,7 +201,7 @@
               <div class="section-head">
                 <div>
                   <h2 id="artists-heading">Your Top Artists</h2>
-                  <p v-if="!topArtists.preview" class="meta">The artists you've played most, all time.</p>
+                  <p class="meta">The artists you've played most, all time.</p>
                 </div>
               </div>
 
@@ -217,16 +216,12 @@
               <template v-else>
                 <ol class="artists" aria-label="Your Top Artists">
                   <li v-for="(artist, index) in shownArtists" :key="artist.artistId">
-                    <component
-                      :is="topArtists.preview ? 'span' : 'router-link'"
-                      class="artist-row"
-                      :to="topArtists.preview ? null : { name: 'Artist', params: { artistId: artist.artistId } }"
-                    >
+                    <router-link class="artist-row" :to="{ name: 'Artist', params: { artistId: artist.artistId } }">
                       <span class="artist-rank">{{ index + 1 }}</span>
                       <img v-if="artist.artistPfpUrl" class="artist-av" :src="resolveCoverURL(artist.artistPfpUrl)" alt="" loading="lazy" />
                       <span v-else class="artist-av artist-av-empty" aria-hidden="true">{{ artist.artistName.charAt(0).toUpperCase() }}</span>
                       <span class="artist-name">{{ artist.artistName }}</span>
-                    </component>
+                    </router-link>
                   </li>
                 </ol>
                 <button
@@ -260,7 +255,6 @@ import EmptyState from '@/components/EmptyState.vue'
 import PlaylistGrid from '@/components/PlaylistGrid.vue'
 import { useUserStore } from '@/stores/user.js'
 import { resolveCoverURL } from '@/utils/display.js'
-import { PREVIEW_RECENTS, PREVIEW_TOP_ARTISTS } from '@/utils/dashboardPreview.js'
 import { useDragScroll } from '@/utils/dragScroll.js'
 import { STREAM_RETRY, useStreamRow } from '@/utils/streamRow.js'
 import { useMusicStore } from '@/stores/music.js'
@@ -323,7 +317,6 @@ function playLabel(piece) {
 // A recent play starts its playlist from that song, with the current shuffle. Without a playlist, or when the playlist
 // can't be played anymore, the song plays on its own
 function playRecent({ musicPiece, playlistId, playlistOwnerUsername, playlistName }) {
-  if (recent.value.preview) return
   if (!playlistId) return musicStore.playPieces([musicPiece])
   return musicStore.playPlaylist(playlistId, { start: musicPiece.musicPieceId, shuffle: musicStore.shuffleOn, fallback: musicPiece, name: playlistName ?? null, ownerUsername: playlistOwnerUsername ?? null })
 }
@@ -345,8 +338,8 @@ const shownLibrary = computed(() =>
 )
 
 // Recent listening and top artists: the `recents` and `top-artists` events, up to 20 each, all in the scrolling rows
-const recent = streamRow('recents', 'recents', 'your recent listening', PREVIEW_RECENTS)
-const topArtists = streamRow('topArtists', 'artists', 'your top artists', PREVIEW_TOP_ARTISTS)
+const recent = streamRow('recents', 'recents', 'your recent listening')
+const topArtists = streamRow('topArtists', 'artists', 'your top artists')
 const artistsExpanded = ref(false)
 const shownArtists = computed(() =>
   artistsExpanded.value ? topArtists.value.items : topArtists.value.items.slice(0, ARTISTS_PREVIEW_COUNT),

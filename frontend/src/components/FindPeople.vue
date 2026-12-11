@@ -9,7 +9,7 @@
       type="search"
       autocomplete="off"
       maxlength="200"
-      placeholder="Search by username"
+      placeholder="Find people by username"
       :aria-describedby="`${inputId}-status`"
     />
     <p :id="`${inputId}-status`" class="hint" aria-live="polite">{{ statusText }}</p>

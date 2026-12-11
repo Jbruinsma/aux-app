@@ -23,8 +23,6 @@ The Friends page, profiles and the player follow the backend's `listen-along`, `
 - [ ] Check it with two real accounts: a friend's song shows as Listening Now and clears when they pause, Listen Along
       follows them to a new song, and it ends with a notice when they turn it off in Settings.
 - [ ] Check Listen Along from a profile with a stranger's account set to `EVERYONE`.
-- [ ] Show who's listening along with you (the `listeners` event) in the player. No mock yet: check the style guide and
-      ask before designing it.
 
 ### 38. Albums
 

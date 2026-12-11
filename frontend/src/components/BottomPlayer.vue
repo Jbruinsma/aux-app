@@ -93,6 +93,9 @@
       </svg>
     </button>
 
+    <!-- With the player hidden, who's listening along still shows, beside the button that brings it back -->
+    <ListenersPill v-if="shouldShowPlayer && !isMobile && collapsed && !queueOpen" class="collapsed-listeners" variant="chip" />
+
     <div class="bottom-player" :class="{ collapsed, 'queue-open': queueOpen }" v-if="shouldShowPlayer && !isMobile" :inert="queueOpen">
       <div class="now-playing-info">
         <!-- The cover and the title both open the queue; only the title is a tab stop, so keyboard users meet it once -->
@@ -140,6 +143,7 @@
             </template>
           </p>
         </div>
+        <ListenersPill class="song-listeners" variant="bar" />
       </div>
 
       <div class="controls">
@@ -245,6 +249,7 @@ import { nowPlayingReporter } from '@/utils/playback.js'
 import MobilePlayer from '@/components/MobilePlayer.vue'
 import QueueView from '@/components/QueueView.vue'
 import LyricsPanel from '@/components/LyricsPanel.vue'
+import ListenersPill from '@/components/ListenersPill.vue'
 import { glide } from '@/utils/glide.js'
 
 const userStore = useUserStore()
@@ -594,10 +599,20 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.4; }
 .collapse-toggle:hover { color: var(--ink); background: var(--surface-alt); }
 .collapse-toggle.collapsed { bottom: var(--space-4); }
 
-.now-playing-info { display: flex; align-items: center; gap: var(--space-3); min-width: 0; flex: 1; }
+/* Stops short of the play controls, which are centered on top of the bar */
+.now-playing-info { align-items: center; container: player-song / inline-size; display: flex; flex: 1; gap: var(--space-3); max-width: calc(50% - 80px); min-width: 0; }
+.song-listeners { flex: 0 1 auto; }
+/* The song keeps its room; the listeners pill is what shortens */
+.now-playing-info:has(.song-listeners) .song-details { flex: none; max-width: 36%; }
+/* Short on room, the pill is only faces (ListenersPill.vue), so the song can have the rest */
+@container player-song (max-width: 480px) {
+  .now-playing-info:has(.song-listeners) .song-details { flex: 0 1 auto; max-width: none; }
+  .song-listeners { flex: none; }
+}
+.collapsed-listeners { bottom: var(--space-4); max-width: min(360px, 60vw); position: fixed; right: calc(var(--page-gutter) + 36px + var(--space-3)); z-index: 101; }
 .song-cover { width: 48px; height: 48px; flex: none; border-radius: var(--radius-sm); object-fit: cover; background: var(--surface); display: block; }
 .cover-empty { display: grid; place-items: center; color: var(--ink-muted); border: 1px solid var(--line); }
-.song-details { min-width: 0; }
+.song-details { flex: 0 1 auto; min-width: 0; }
 .song-title { margin: 0; font: 600 15px/22px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cover-btn { background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; flex: none; padding: 0; }
 .cover-btn:disabled, .title-btn:disabled { cursor: default; }
@@ -609,7 +624,7 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.4; }
 .artist-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .artist-link { color: inherit; text-decoration: none; }
 .artist-link:hover { color: var(--link); text-decoration: underline; }
-.uploader { align-items: center; color: inherit; display: inline-flex; flex: none; gap: var(--space-1); max-width: 50%; text-decoration: none; }
+.uploader { align-items: center; color: inherit; display: inline-flex; flex: none; gap: var(--space-1); max-width: 20ch; text-decoration: none; }
 .uploader:hover { color: var(--link); text-decoration: underline; }
 .uploader-pfp { border-radius: var(--radius-pill); flex: none; height: 16px; object-fit: cover; width: 16px; }
 .uploader-initial { background: var(--primary); color: var(--on-primary); display: grid; font: 700 10px/1 var(--font-sans); place-items: center; }
@@ -633,6 +648,12 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.4; }
 .slider::-moz-range-progress { height: 4px; border-radius: var(--radius-pill); background: var(--purple); }
 .slider::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: var(--radius-pill); background: var(--purple); border: 0; }
 .slider::-moz-range-thumb { width: 12px; height: 12px; border-radius: var(--radius-pill); background: var(--purple); border: 0; }
+
+/* A narrow window has no room for the volume slider between the controls and the edge; mute stays */
+@media (max-width: 900px) {
+  .volume .slider { display: none; }
+  .right-side { gap: 0; }
+}
 
 .bottom-player :focus-visible,
 .progress-bar-container :focus-visible,

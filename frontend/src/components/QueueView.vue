@@ -26,6 +26,8 @@
       <span></span>
     </div>
 
+    <ListenersPill class="queue-listeners" variant="full" />
+
     <div v-if="lyricsOpen" class="lyrics-stage">
       <div class="now">
         <button type="button" class="now-cover-btn" aria-label="Show the album cover" @click="emit('lyrics')">
@@ -172,6 +174,7 @@ import { resolveCoverURL } from '@/utils/display.js'
 import { useCoverColor } from '@/utils/coverColor.js'
 import LyricsPanel from '@/components/LyricsPanel.vue'
 import MarqueeText from '@/components/MarqueeText.vue'
+import ListenersPill from '@/components/ListenersPill.vue'
 import { calm, glide, rise } from '@/utils/glide.js'
 import { lyricsTheme, setLyricsTheme, siteTheme } from '@/utils/lyricsTheme.js'
 
@@ -336,6 +339,7 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.4; }
 
 .top { align-items: center; display: grid; flex: none; grid-template-columns: 1fr auto 1fr; height: 64px; padding: 0 var(--space-6); }
 .top-left { align-items: center; display: flex; gap: var(--space-2); }
+.queue-listeners { align-self: center; flex: none; max-width: calc(100% - var(--space-8) * 2); }
 .back { background: none; border: 0; border-radius: var(--radius-sm); color: var(--link); cursor: pointer; font: 600 14px/20px var(--font-sans); opacity: 0; padding: var(--space-2); pointer-events: none; transition: opacity var(--dur-fast) var(--ease); }
 .back:hover { text-decoration: underline; }
 .browsing .back { opacity: 1; pointer-events: auto; }

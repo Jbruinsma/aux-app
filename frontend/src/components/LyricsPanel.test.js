@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import LyricsPanel from './LyricsPanel.vue'
+
+// The player views show who is listening along, which comes from a store
+beforeEach(() => setActivePinia(createPinia()))
 
 const synced = '[00:01.00] First line\n[00:05.00] Second line\n[00:09.00] Third line'
 

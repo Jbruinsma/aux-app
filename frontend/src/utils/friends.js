@@ -17,6 +17,27 @@ export function fetchFriends({ limit = FRIENDS_PAGE, offset = 0 } = {}) {
   return fetchAPI(`${API_BASE_URL}/api/users/me/friends?${query}`, { notifyOnError: false })
 }
 
+// { activity: [{ userId, username, pfpUrl, listen: { musicPiece, at } }] }: friends' latest plays, newest first
+export function fetchFriendActivity(limit = 20) {
+  return fetchAPI(`${API_BASE_URL}/api/users/me/friends/activity?limit=${limit}`, { notifyOnError: false })
+}
+
+// The activity plus each friend's `lastPlayed`, newest first, one row per friend and song. So everyone who has played
+// something shows up, the list moves with the `friends` event, and there's still a list if the activity can't be read.
+// A loaded friend with no `lastPlayed` is hiding their listening, so their older rows go too
+export function mergeActivity(activity, friends) {
+  const hidden = new Set(friends.filter((friend) => !friend.lastPlayed).map((friend) => friend.userId))
+  const latest = friends.filter((friend) => friend.lastPlayed)
+    .map(({ userId, username, pfpUrl, lastPlayed }) => ({ userId, username, pfpUrl, listen: lastPlayed }))
+  const seen = new Set()
+  return [...latest, ...activity.filter((row) => !hidden.has(row.userId))]
+    .sort((a, b) => Date.parse(b.listen.at) - Date.parse(a.listen.at))
+    .filter((row) => {
+      const key = `${row.userId} ${row.listen.musicPiece.musicPieceId}`
+      return !seen.has(key) && seen.add(key)
+    })
+}
+
 // The first `count` friends, in pages of 50, for refreshing everything already shown. Returns a FriendsResponse
 export async function fetchFriendsUpTo(count) {
   const friends = []

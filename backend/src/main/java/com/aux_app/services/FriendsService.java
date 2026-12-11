@@ -2,6 +2,8 @@ package com.aux_app.services;
 
 import com.aux_app.dto.music_piece.MusicPieceOverview;
 import com.aux_app.dto.users.Friend;
+import com.aux_app.dto.users.FriendActivity;
+import com.aux_app.dto.users.FriendActivityResponse;
 import com.aux_app.dto.users.FriendListen;
 import com.aux_app.dto.users.FriendsResponse;
 import com.aux_app.dto.users.ListeningAudience;
@@ -19,6 +21,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -80,6 +83,23 @@ public class FriendsService {
                 friends.subList(from, Math.min(from + limit, friends.size())));
     }
 
+    public FriendActivityResponse activity(UserEntity user, int limit) {
+        List<FollowRepository.ActivityRow> rows = follows.findFriendActivity(user.getUserId(), limit);
+        Map<String, MusicPieceOverview> pieces = overviews(
+                rows.stream().map(FollowRepository.ActivityRow::getMusicPieceId).collect(Collectors.toSet()),
+                user.getUserId());
+        return new FriendActivityResponse(rows.stream().map(row -> {
+            FriendListen listen = listen(pieces.get(row.getMusicPieceId()), Instant.ofEpochMilli(row.getPlayedAt()));
+            return listen == null ? null : new FriendActivity(row.getUserId(), row.getUsername(), row.getPfpUrl(), listen);
+        }).filter(Objects::nonNull).toList());
+    }
+
+    // The pieces (public ids) as the viewer sees them, by id
+    private Map<String, MusicPieceOverview> overviews(Set<String> pieceIds, String viewerId) {
+        return musicPieces.findOverviews(List.copyOf(pieceIds), viewerId)
+                .stream().collect(Collectors.toMap(MusicPieceOverview::musicPieceId, Function.identity()));
+    }
+
     // One friend (internal id) as the viewer sees them; empty when they aren't friends (anymore)
     public Optional<Friend> friend(String viewerId, String friendId) {
         return friends(viewerId, Set.of(friendId)).stream().findFirst();
@@ -108,8 +128,7 @@ public class FriendsService {
             if (l.visible() && !l.row().getMusicPieceId().isEmpty()) pieceIds.add(l.row().getMusicPieceId());
             if (l.listening() != null) pieceIds.add(l.listening().publicMusicPieceId());
         }
-        Map<String, MusicPieceOverview> pieces = musicPieces.findOverviews(List.copyOf(pieceIds), viewerId)
-                .stream().collect(Collectors.toMap(MusicPieceOverview::musicPieceId, Function.identity()));
+        Map<String, MusicPieceOverview> pieces = overviews(pieceIds, viewerId);
 
         return live.stream().map(l -> {
             FollowRepository.FriendRow row = l.row();

@@ -56,6 +56,7 @@ import com.aux_app.services.UsernameService;
 public class UserController {
 
     private static final int MAX_FRIENDS_LIMIT = 50;
+    private static final int MAX_ACTIVITY_LIMIT = 50;
 
     private static final int UPLOAD_PAGE_SIZE = 50;
 
@@ -474,6 +475,28 @@ public class UserController {
             throw new AuxException(HttpStatus.BAD_REQUEST, "INVALID_OFFSET", "offset must not be negative", "offset");
         }
         return friends.list(user, limit, offset);
+    }
+
+    @GetMapping("/me/friends/activity")
+    @Operation(
+            summary = "List what the caller's friends have been playing",
+            description = """
+                    The latest counted plays by the caller's friends, newest first: several per friend, unlike
+                    `lastPlayed` in `GET /api/users/me/friends`. A friend who plays a piece again moves it up rather
+                    than adding it twice. Only public pieces are shown, and nothing from a friend whose
+                    `listeningVisibility` is `NO_ONE`. Query param: `limit` (1 to 50, default 20). No paging.
+                    """)
+    @ApiResponse(responseCode = "200", description = "OK; `activity` is empty if there's nothing to show")
+    @ApiResponse(responseCode = "400", description = "limit outside 1 to 50 (code INVALID_LIMIT)")
+    public FriendActivityResponse retrieveFriendActivity(
+            @CurrentUser UserEntity user,
+            @Parameter(description = "Plays to return, 1 to 50", example = "20") @RequestParam(defaultValue = "20") int limit
+    ) {
+        if (limit < 1 || limit > MAX_ACTIVITY_LIMIT) {
+            throw new AuxException(HttpStatus.BAD_REQUEST, "INVALID_LIMIT",
+                    "limit must be between 1 and " + MAX_ACTIVITY_LIMIT, "limit");
+        }
+        return friends.activity(user, limit);
     }
 
     @PutMapping("/me/now-playing")

@@ -38,43 +38,73 @@ afterEach(() => {
   useNotificationStore().hide()
 })
 
-async function render(response = { totalResults: FRIENDS.length, friends: FRIENDS }) {
-  fetchAPI.mockResolvedValue(response)
+async function render(response = { totalResults: FRIENDS.length, friends: FRIENDS }, activity = []) {
+  fetchAPI.mockImplementation(async (url) => (url.includes('/friends/activity') ? { activity } : response))
   wrapper = mount(FriendsPage, { global: { stubs: { AppHeader: true, AppFooter: true, RouterLink: { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' } } } })
   await flushPromises()
 }
 
-it("lists friends with who's online, what they're playing or last played, and links", async () => {
+const href = (el) => JSON.parse(el.attributes('href'))
+
+it("shows who's listening in cards, what the others played in the activity list, and the rest by name", async () => {
   await render()
   expect(fetchAPI.mock.calls[0][0]).toContain('/api/users/me/friends?limit=20&offset=0')
-  expect(wrapper.get('.meta').text()).toBe('4 friends')
-  const rows = wrapper.findAll('.fr')
-  expect(rows.map((row) => row.get('.name').text())).toEqual(['getty', 'tow', 'test1', 'test3'])
-  expect(rows.map((row) => row.get('.status').text().replace(', online', ''))).toEqual(['Listening Now', 'Online', '3 hours ago', 'No plays yet'])
-  // Spotify's listening activity: the short time on the right of the name (an equalizer while they're listening)
-  expect(rows.map((row) => row.get('.when').text())).toEqual(['', '18 minutes', '3 hours', ''])
-  expect(rows[0].find('.when .eq').exists()).toBe(true)
-  expect(rows.map((row) => row.get('.track').text())).toEqual(['Violent Crimes•Kanye West', 'Bando•Kendrick Lamar', 'Swimming Pools (Drank)•Kendrick Lamar', 'No plays yet'])
-  expect(rows.map((row) => row.find('.dot').exists())).toEqual([true, true, false, false])
-  expect(rows.map((row) => row.find('.ti').exists() ? row.get('.ti').text() : null)).toEqual(['Violent Crimes', 'Bando', 'Swimming Pools (Drank)', null])
-  // The third line names the album when the song is on one, else says what it does
-  expect(rows.map((row) => row.find('.ctx-text').exists() ? row.get('.ctx-text').text() : null)).toEqual(['Listening Now', null, null, null])
-  expect(JSON.parse(rows[0].get('.ti').attributes('href'))).toEqual({ name: 'Piece', params: { musicPieceId: 'm1' } })
-  expect(JSON.parse(rows[0].get('.ar').attributes('href'))).toEqual({ name: 'Artist', params: { artistId: 'a_m1' } })
-  expect(JSON.parse(rows[0].get('.name').attributes('href'))).toEqual({ name: 'Profile', params: { username: 'getty' } })
+  expect(wrapper.get('.meta').text()).toBe('4 friends · 1 listening now')
+  expect(wrapper.findAll('h2').map((h) => h.text())).toEqual(expect.arrayContaining(['Listening Now', 'Friend Activity', 'No Plays Yet']))
+  const cards = wrapper.findAll('.fr')
+  expect(cards.map((row) => row.get('.name').text())).toEqual(['getty', 'test3'])
+  expect(cards.map((row) => row.get('.status').text().replace(', online', ''))).toEqual(['Listening Now', 'No plays yet'])
+  expect(cards[0].get('.ti').text()).toBe('Violent Crimes')
+  expect(href(cards[0].get('.ti'))).toEqual({ name: 'Piece', params: { musicPieceId: 'm1' } })
+  expect(href(cards[0].get('.ar'))).toEqual({ name: 'Artist', params: { artistId: 'a_m1' } })
+  expect(href(cards[0].get('.name'))).toEqual({ name: 'Profile', params: { username: 'getty' } })
   // Only friends who are listening get Listen Along
-  expect(rows.map((row) => row.find('.act button').exists())).toEqual([true, false, false, false])
+  expect(cards.map((row) => row.find('.act button').exists())).toEqual([true, false])
+  // Someone is listening, so nothing is spotlighted
+  expect(wrapper.find('.spot').exists()).toBe(false)
+  const rows = wrapper.findAll('.row')
+  expect(rows.map((row) => [row.get('.row-name').text(), row.get('.row-title').text(), row.get('.row-when').text()]))
+    .toEqual([['tow', 'Bando', '18 minutes'], ['test1', 'Swimming Pools (Drank)', '3 hours']])
+  expect(rows.map((row) => row.find('.dot').exists())).toEqual([true, false])
 })
 
-it('opens the exact song from its title and never starts playing it from the row', async () => {
+it('spotlights the newest play when nobody is listening, and lists the rest without repeats', async () => {
+  const song = { ...piece('m9', 'Nights', 'Frank Ocean'), album: { albumId: 'l1', albumName: 'Blonde' } }
+  const juno = friend('juno', { last: song, minutes: 5 })
+  const older = { userId: 'u_juno', username: 'juno', pfpUrl: null, listen: { musicPiece: piece('m8', 'Ivy', 'Frank Ocean'), at: at(60) } }
+  await render({ totalResults: 1, friends: [juno] }, [{ ...older, listen: juno.lastPlayed }, older])
+  expect(wrapper.get('.spot-who').text()).toContain('juno played this 5 minutes ago')
+  expect(wrapper.get('.spot-title').text()).toBe('Nights')
+  expect(wrapper.get('.spot-sub').text()).toBe('Frank Ocean · Blonde')
+  expect(wrapper.findAll('.row-title').map((t) => t.text())).toEqual(['Ivy'])
+  const play = vi.spyOn(useMusicStore(), 'playPieces').mockResolvedValue(true)
+  await wrapper.get('.row-play').trigger('click')
+  expect(play.mock.calls[0][0].map((p) => p.musicPieceId)).toEqual(['m9', 'm8'])
+  expect(play.mock.calls[0][1]).toBe(1)
+})
+
+it("still lists each friend's last play when the activity can't be read", async () => {
+  fetchAPI.mockImplementation(async (url) => {
+    if (url.includes('/friends/activity')) throw new Error('404')
+    return { totalResults: FRIENDS.length, friends: FRIENDS }
+  })
+  wrapper = mount(FriendsPage, { global: { stubs: { AppHeader: true, AppFooter: true, RouterLink: { template: '<a><slot /></a>' } } } })
+  await flushPromises()
+  expect(wrapper.findAll('.row-title').map((t) => t.text())).toEqual(['Bando', 'Swimming Pools (Drank)'])
+})
+
+it('suggests people with similar taste and follows them', async () => {
   await render()
-  const playPieces = vi.spyOn(useMusicStore(), 'playPieces').mockResolvedValue(true)
-  expect(wrapper.find('.ctx button').exists()).toBe(false)
-  expect(wrapper.find('button.cover-btn').exists()).toBe(false)
-  await wrapper.findAll('.ctx')[0].trigger('click')
-  await wrapper.findAll('.ti')[1].trigger('click')
-  expect(playPieces).not.toHaveBeenCalled()
-  expect(JSON.parse(wrapper.findAll('.ti')[1].attributes('href'))).toEqual({ name: 'Piece', params: { musicPieceId: 'm2' } })
+  useEventsStore().matches = { matches: [{ user: { userId: 'u_maya', username: 'maya', pfpUrl: null }, compatibility: 87, sharedArtists: [{ artistId: 'a1', artistName: 'Yeat' }], sharedTags: [] }] }
+  await flushPromises()
+  const person = wrapper.get('.person')
+  expect(person.text()).toContain('Super · 87%')
+  expect(person.text()).toContain('Yeat')
+  await person.get('button').trigger('click')
+  await flushPromises()
+  expect(request.mock.calls[0][0]).toBe('PUT')
+  expect(request.mock.calls[0][1]).toContain('/api/users/maya/follow')
+  expect(person.get('button').text()).toBe('Following')
 })
 
 it('listens along: shows the bar and highlights the row, and Stop ends it', async () => {
@@ -103,7 +133,7 @@ it('shows Show more until every friend is loaded', async () => {
   await wrapper.get('.more').trigger('click')
   await flushPromises()
   expect(fetchAPI.mock.calls.at(-1)[0]).toContain('offset=4')
-  expect(wrapper.findAll('.fr')).toHaveLength(5)
+  expect(wrapper.findAll('.fr .name').map((n) => n.text())).toEqual(['getty', 'test3', 'juno'])
   expect(wrapper.find('.more').exists()).toBe(false)
 })
 
@@ -118,13 +148,6 @@ it('says when there are no friends yet, or the list fails', async () => {
   await flushPromises()
   expect(wrapper.text()).toContain("We couldn't load your friends")
   expect(wrapper.text()).toContain('Try again')
-})
-
-it('names the album on the third line when the song is on one', async () => {
-  const song = { ...piece('m9', 'Nights', 'Frank Ocean'), album: { albumId: 'l1', albumName: 'Blonde' } }
-  await render({ totalResults: 1, friends: [friend('juno', { last: song, minutes: 5 })] })
-  expect(wrapper.get('.ctx-text').text()).toBe('Blonde')
-  expect(wrapper.get('.when').text()).toBe('5 minutes')
 })
 
 it("shows who is listening along with you, and doesn't let you listen along with them", async () => {
@@ -149,10 +172,10 @@ it("hides Listen Along when the friend's settings leave you out", async () => {
 
 it('replaces a friend\'s row from the friends event and keeps the order', async () => {
   await render()
-  expect(wrapper.findAll('.fr .name').map((n) => n.text())).toEqual(['getty', 'tow', 'test1', 'test3'])
+  const calls = fetchAPI.mock.calls.length
   useEventsStore().friendChange = { ...FRIENDS[2], isOnline: true, nowPlaying: { musicPiece: piece('m9', 'Alright'), at: new Date().toISOString() } }
   await flushPromises()
-  expect(wrapper.findAll('.fr .name').map((n) => n.text())).toEqual(['test1', 'getty', 'tow', 'test3'])
+  expect(wrapper.findAll('.fr .name').map((n) => n.text())).toEqual(['test1', 'getty', 'test3'])
   expect(wrapper.findAll('.fr')[0].text()).toContain('Alright')
-  expect(fetchAPI).toHaveBeenCalledTimes(1)
+  expect(fetchAPI).toHaveBeenCalledTimes(calls)
 })

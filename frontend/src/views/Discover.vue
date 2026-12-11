@@ -4,13 +4,13 @@
 
     <main class="main">
       <div class="bar">
-        <button v-if="route.params.id" type="button" class="btn text back" @click="goBack">
+        <button v-if="route.params.id" type="button" class="back" @click="goBack">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>
           Back
         </button>
         <div class="bar-text">
           <h1>Discover</h1>
-          <p v-if="seed" class="meta">Songs like {{ seed.name }}{{ artistName(seed) ? ` · ${artistName(seed)}` : '' }}</p>
+          <p v-if="seed" class="meta">{{ subtitle }}</p>
         </div>
         <p v-if="status === 'ready'" class="hint" aria-hidden="true">Arrow keys, drag or scroll to move · Enter to play</p>
       </div>
@@ -57,7 +57,7 @@
           :class="{ dragging }"
           :style="{ '--dwell': `${DWELL_MS}ms` }"
           tabindex="0"
-          :aria-label="`Songs like ${seed.name}. Use the arrow keys to move and Enter to play.`"
+          :aria-label="`${subtitle}. Use the arrow keys to move and Enter to play.`"
           @pointerdown="onPointerDown"
           @pointermove="onPointerMove"
           @pointerup="onPointerUp"
@@ -84,7 +84,7 @@
         <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
         <aside class="info" :class="{ open: infoOpen }" :inert="infoOpen ? null : ''" aria-label="Song details">
-          <p v-if="focused.rank" class="eyebrow">Match #{{ focused.rank }}</p>
+          <p v-if="focused.rank" class="eyebrow">{{ focused.rank > matchCount ? 'Popular this week' : `Match #${focused.rank}` }}</p>
           <h2 class="info-name">{{ focused.piece.name }}</h2>
           <p v-if="artistName(focused.piece)" class="info-artist">
             <router-link
@@ -146,6 +146,7 @@ const musicStore = useMusicStore()
 const status = ref('loading')
 const seed = ref(null)
 const results = ref([])
+const matchCount = ref(0) // the first `matchCount` results are like the seed, the rest are popular fill-ins
 
 const layout = computed(() => buildLayout(results.value.length))
 
@@ -157,6 +158,13 @@ function pieceAt(x, y) {
 function artistName(piece) {
   return piece?.artistSummary?.artistName ?? ''
 }
+
+const subtitle = computed(() => {
+  const like = [seed.value?.name, artistName(seed.value)].filter(Boolean).join(' · ')
+  if (matchCount.value === results.value.length) return `Songs like ${like}`
+  if (!matchCount.value) return `Popular this week · nothing like ${like} yet`
+  return `Songs like ${like}, plus popular this week`
+})
 
 // The Discover tab has no song in its address: it starts from the song in the player (the last one played, which the
 // player remembers across visits), else the latest of the `recents` event (which can still be on its way when the page
@@ -180,10 +188,9 @@ function lastPlayedId() {
 async function pickSeedId() {
   const playing = musicStore.currentMusicPiece.uuid
   if (playing) return playing
-  const recent = await lastPlayedId()
-  if (recent) return recent
-  const top = await fetchTopPieces().catch(() => [])
-  return top?.[0]?.musicPieceId
+  const fallback = await lastPlayedId() ?? (await fetchTopPieces().catch(() => []))?.[0]?.musicPieceId
+  // After a refresh the player restores its song while we wait above, so look again
+  return musicStore.currentMusicPiece.uuid || fallback
 }
 
 async function load() {
@@ -191,7 +198,8 @@ async function load() {
   status.value = 'loading'
   stopDwell()
   try {
-    const id = requested ?? await pickSeedId()
+    // `||`, not `??`: the router gives '' for the missing id on /discover
+    const id = requested || await pickSeedId()
     if (route.params.id !== requested) return
     if (!id) {
       status.value = 'nothing'
@@ -199,9 +207,14 @@ async function load() {
     }
     const data = await fetchDiscover(id)
     if (route.params.id !== requested) return
+    const matches = data.musicPieces
+    const popular = matches.length < MIN_RESULTS ? await fetchTopPieces().catch(() => []) : []
+    if (route.params.id !== requested) return
+    const taken = new Set([data.seed, ...matches].map((piece) => piece.musicPieceId))
     seed.value = data.seed
-    results.value = data.musicPieces
-    if (data.musicPieces.length < MIN_RESULTS) {
+    matchCount.value = matches.length
+    results.value = [...matches, ...popular.filter((piece) => !taken.has(piece.musicPieceId))]
+    if (!results.value.length) {
       status.value = 'empty'
       return
     }
@@ -476,6 +489,11 @@ onBeforeUnmount(() => {
 })
 
 watch(() => route.params.id, load, { immediate: true })
+
+// A song started while the tab has nothing to show gives it something to start from. A grid on screen stays put
+watch(() => musicStore.currentMusicPiece.uuid, (uuid) => {
+  if (uuid && !route.params.id && ['empty', 'nothing'].includes(status.value)) load()
+})
 </script>
 
 <style scoped>
@@ -490,7 +508,9 @@ h2 { font: 700 20px/28px var(--font-sans); margin: 0; }
 .sr-only { clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 
 .bar { align-items: center; border-bottom: 1px solid var(--line); display: flex; gap: var(--space-4); padding: var(--space-3) var(--page-gutter); }
-.back { align-items: center; display: inline-flex; gap: var(--space-1); }
+.back { align-items: center; background: none; border: 0; color: var(--link); cursor: pointer; display: inline-flex; font: 600 14px/20px var(--font-sans); gap: var(--space-1); padding: 0; }
+.back:hover { text-decoration: underline; }
+.back:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .bar-text { flex: 1; min-width: 0; }
 .bar-text .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hint { color: var(--ink-muted); font: 500 12px/16px var(--font-sans); margin: 0; }
@@ -530,10 +550,16 @@ p.page-state { display: block; }
 .info-actions .btn { align-items: center; display: inline-flex; gap: var(--space-2); }
 
 @media (max-width: 720px) {
+  /* The tab bar, and the 64px mini player 8px above it */
+  .main { padding-bottom: calc(80px + var(--listeners-space, 0px) + var(--tab-bar-space, 0px)); }
   .hint { display: none; }
   .stage { --discover-cell: 150px; --discover-gap: 10px; }
-  .info { bottom: var(--space-3); left: var(--space-3); right: var(--space-3); top: auto; transform: translateY(var(--space-2)); width: auto; }
+  /* The focused cover sits above the middle, clear of the details card under it */
+  .world { translate: 0 -72px; }
+  .info { bottom: var(--space-2); gap: var(--space-1); left: var(--space-3); padding: var(--space-3); right: var(--space-3); top: auto; transform: translateY(var(--space-2)); width: auto; }
   .info.open { transform: none; }
+  .info-actions { margin-top: var(--space-1); }
+  .tags { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
