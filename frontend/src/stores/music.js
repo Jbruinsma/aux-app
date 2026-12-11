@@ -75,6 +75,8 @@ export const useMusicStore = defineStore('music', () => {
   // Seconds of the current playToken's listen actually played (seeking doesn't count)
   let listened = 0
   let reportedToken = null
+  // A restored song's listen from before the reload, until Play picks it up
+  let carriedListen = null
   let unsavedSeconds = 0
   const warmAudio = typeof Audio === 'undefined' ? null : new Audio()
 
@@ -126,6 +128,7 @@ export const useMusicStore = defineStore('music', () => {
     const request = ++playRequest
     finishListening()
     listened = 0
+    carriedListen = null
     duration.value = 0
     queueIndex.value = index
     currentMusicPiece.value = toCurrent(piece, null)
@@ -430,6 +433,13 @@ export const useMusicStore = defineStore('music', () => {
     }
   }
 
+  // Saved with the song, so a reload doesn't start the count again
+  function listenSoFar() {
+    const { uuid, playToken, expiresAt } = currentMusicPiece.value
+    if (!playToken) return carriedListen
+    return { musicPieceId: uuid, playToken, expiresAt, seconds: listened, reported: playToken === reportedToken }
+  }
+
   function saveLastPlayback() {
     unsavedSeconds = 0
     const key = storageKey()
@@ -444,6 +454,7 @@ export const useMusicStore = defineStore('music', () => {
         playing: isPlaying.value,
         queue: playlist.value.slice(index),
         cursor: queueCursor.value,
+        listen: listenSoFar(),
       }))
       return true
     } catch {
@@ -490,7 +501,10 @@ export const useMusicStore = defineStore('music', () => {
     queueIndex.value = 0
     collapsed.value = false
     forceShowPlayerActive.value = true
-    if (same) position.value = Math.max(0, saved.position ?? 0)
+    if (same) {
+      position.value = Math.max(0, saved.position ?? 0)
+      carriedListen = saved.listen ?? null
+    }
     // Pick the music back up if it was playing at the refresh. Browsers often block audio that starts without a click,
     // in which case the player just shows Play
     const resumePlaying = () => {
@@ -521,7 +535,14 @@ export const useMusicStore = defineStore('music', () => {
   // Play after a restore: the song has no audio yet, so get it and continue from the saved position
   async function resume() {
     const at = position.value
+    const carried = carriedListen
     const started = await playAt(queueIndex.value ?? 0)
+    // The server only credits time since a token was issued, so the listen goes on under the token it started with
+    if (started && carried?.musicPieceId === currentMusicPiece.value.uuid && carried.expiresAt > Date.now()) {
+      listened = carried.seconds
+      currentMusicPiece.value.playToken = carried.playToken
+      if (carried.reported) reportedToken = carried.playToken
+    }
     if (started && at > 0) {
       position.value = at
       seekOnLoad.value = at
@@ -582,6 +603,7 @@ export const useMusicStore = defineStore('music', () => {
     recoveredUrl = null
     listened = 0
     reportedToken = null
+    carriedListen = null
     prefetched.clear()
   }
 
