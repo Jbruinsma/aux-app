@@ -32,8 +32,15 @@ async function render() {
   return wrapper
 }
 
-it('asks for uploads when there are too few songs to recommend', async () => {
-  fetchAPI.mockResolvedValue(response(3))
+it('fills in with popular songs when there are too few matches', async () => {
+  fetchAPI.mockImplementation(async (url) => (url.endsWith('/api/core/top') ? [piece('seed'), piece(0), piece('top')] : response(1)))
+  await render()
+  expect(wrapper.find('.viewport').exists()).toBe(true)
+  expect(wrapper.text()).toContain('Songs like Song seed · Artist, plus popular this week')
+})
+
+it('asks for uploads when there is nothing to recommend or fill in with', async () => {
+  fetchAPI.mockImplementation(async (url) => (url.endsWith('/api/core/top') ? [] : response(0)))
   await render()
   expect(fetchAPI).toHaveBeenCalledWith(expect.stringContaining('/api/music-pieces/m_seed/discover'), { notifyOnError: false })
   expect(wrapper.text()).toContain('Not enough songs to recommend yet')
@@ -55,7 +62,7 @@ it("explains a song that can't be used", async () => {
 })
 
 it('starts from the last song played when the tab has no song in its address', async () => {
-  route.params = {}
+  route.params = { id: '' }
   useEventsStore().recents = { recents: [{ musicPiece: piece('last') }] }
   fetchAPI.mockResolvedValue(response(8))
   await render()
@@ -66,7 +73,7 @@ it('starts from the last song played when the tab has no song in its address', a
 })
 
 it("falls back to this week's top song, and asks for a play when there's nothing at all", async () => {
-  route.params = {}
+  route.params = { id: '' }
   useEventsStore().recents = { recents: [] }
   fetchAPI.mockImplementation(async (url) => (url.endsWith('/api/core/top') ? [piece('top')] : response(8)))
   await render()
@@ -80,12 +87,36 @@ it("falls back to this week's top song, and asks for a play when there's nothing
 })
 
 it('starts from the song in the player first, since recents only holds plays that counted', async () => {
-  route.params = {}
+  route.params = { id: '' }
   useMusicStore().currentMusicPiece = { ...useMusicStore().currentMusicPiece, uuid: 'mplaying' }
   useEventsStore().recents = { recents: [{ musicPiece: piece('last') }] }
   fetchAPI.mockResolvedValue(response(8))
   await render()
   expect(fetchAPI).toHaveBeenCalledWith(expect.stringContaining('/api/music-pieces/mplaying/discover'), { notifyOnError: false })
+  expect(wrapper.find('.viewport').exists()).toBe(true)
+})
+
+it('tries again when a song starts while there is nothing to show', async () => {
+  route.params = { id: '' }
+  useEventsStore().recents = { recents: [] }
+  fetchAPI.mockResolvedValue([])
+  await render()
+  fetchAPI.mockResolvedValue(response(8))
+  useMusicStore().currentMusicPiece = { ...useMusicStore().currentMusicPiece, uuid: 'mplaying' }
+  await flushPromises()
+  expect(wrapper.find('.viewport').exists()).toBe(true)
+})
+
+it('uses a song the player restores while the page is still looking for one', async () => {
+  route.params = { id: '' }
+  useEventsStore().recents = { recents: [] }
+  fetchAPI.mockImplementation(async (url) => {
+    if (!url.endsWith('/api/core/top')) return response(8)
+    useMusicStore().currentMusicPiece = { ...useMusicStore().currentMusicPiece, uuid: 'mrestored' }
+    return []
+  })
+  await render()
+  expect(fetchAPI).toHaveBeenCalledWith(expect.stringContaining('/api/music-pieces/mrestored/discover'), { notifyOnError: false })
   expect(wrapper.find('.viewport').exists()).toBe(true)
 })
 

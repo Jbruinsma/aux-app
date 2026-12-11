@@ -12,8 +12,6 @@ import EditPieceDialog from '@/components/EditPieceDialog.vue'
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
 vi.mock('@/router/index.js', () => ({ default: { push: vi.fn(), replace: vi.fn() } }))
 vi.mock('@/utils/api.js', () => ({ fetchAPI: vi.fn(), postToAPI: vi.fn(), request: vi.fn() }))
-// The samples are switched off on main; turn them on here to check they only fill empty rows
-vi.mock('@/utils/dashboardPreview.js', async (original) => ({ ...(await original()), DASHBOARD_PREVIEW: true }))
 
 const piece = (n) => ({ tags: [],
   musicPieceId: `m${n}`, name: `Song ${n}`, coverUrl: null, artistSummary: { artistId: `a${n}`, artistName: `Artist ${n}` },
@@ -92,16 +90,9 @@ it('makes no REST calls for its rows, which load from the event stream and updat
   }
 })
 
-it('fills empty rows with the samples, and shows all 20 recents in the scrolling row', async () => {
-  const events = useEventsStore()
-  events.recents = { recents: [] }
-  events.topArtists = { artists: [] }
+it('shows all 20 recents in the scrolling row', async () => {
+  useEventsStore().recents = { recents: Array.from({ length: 20 }, (_, i) => ({ musicPiece: piece(i), playlistId: null })) }
   await render()
-  expect(wrapper.findAll('section[aria-labelledby="recent-heading"] .card').length).toBeGreaterThan(0)
-  expect(section('artists-heading')).toContain('Frank Ocean')
-
-  events.recents = { recents: Array.from({ length: 20 }, (_, i) => ({ musicPiece: piece(i), playlistId: null })) }
-  await nextTick()
   expect(wrapper.findAll('section[aria-labelledby="recent-heading"] .card')).toHaveLength(20)
   expect(section('recent-heading')).toContain('The last songs you played, newest first.')
 })
@@ -139,12 +130,6 @@ it('links a recent card to the playlist it was played from, and nothing without 
   expect(links).toHaveLength(1)
   expect(links[0].text()).toBe('From Mix')
   expect(JSON.parse(links[0].attributes('data-to'))).toEqual({ name: 'Playlist', params: { username: 'owner', id: 'p1' } })
-})
-
-it('does not make the sample recents playable', async () => {
-  useEventsStore().recents = { recents: [] }
-  await render()
-  expect(wrapper.find('section[aria-labelledby="recent-heading"] button.card-main').exists()).toBe(false)
 })
 
 it('shows uploads as cover cards that play with the rest queued after, and next steps on empty rows', async () => {

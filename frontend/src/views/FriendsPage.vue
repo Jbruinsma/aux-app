@@ -4,11 +4,12 @@
     <main class="wrap">
       <div class="inner">
         <header class="head">
-          <h1>Friends</h1>
-          <p class="meta">{{ countText }}</p>
+          <div class="head-text">
+            <h1>Friends</h1>
+            <p class="meta">{{ countText }}</p>
+          </div>
+          <FindPeople class="head-find" :friend-ids="list.items.map((friend) => friend.userId)" @followed="load()" />
         </header>
-
-        <FindPeople :friend-ids="list.items.map((friend) => friend.userId)" @followed="load()" />
 
         <div v-if="along.friend" class="along-bar" role="status">
           <img v-if="along.friend.pfpUrl" class="av small" :src="resolveCoverURL(along.friend.pfpUrl)" alt="" />
@@ -29,70 +30,95 @@
           <button type="button" class="btn secondary" @click="load()">Try again</button>
         </EmptyState>
         <EmptyState v-else-if="list.loading && !list.items.length" tone="loading" icon="users" title="Loading your friends…" />
-        <EmptyState
-          v-else-if="!list.items.length"
-          icon="users"
-          title="No friends yet"
-          text="Friends are people you follow who follow you back. Search above to follow people, and they show up here once they follow you too."
-        />
 
-        <template v-else>
-          <ol class="friends" aria-label="Your friends">
-            <li v-for="friend in list.items" :key="friend.userId" class="fr" :class="{ along: isAlong(friend) }">
-              <router-link class="av-wrap" :to="profileRoute(friend)" tabindex="-1" aria-hidden="true">
-                <img v-if="friend.pfpUrl" class="av" :src="resolveCoverURL(friend.pfpUrl)" alt="" loading="lazy" />
-                <span v-else class="av">{{ initial(friend) }}</span>
-                <span v-if="friend.isOnline" class="dot"></span>
-              </router-link>
+        <div v-else class="cols" :class="{ split: quiet.length }">
+          <div class="col">
+            <EmptyState
+              v-if="!list.items.length"
+              icon="users"
+              title="No friends yet"
+              text="Friends are people you follow who follow you back. Search above to follow people, and they show up here once they follow you too."
+            />
 
-              <div class="body">
-                <div class="line">
-                  <router-link class="name" :to="profileRoute(friend)">{{ friend.username }}</router-link>
-                  <span class="when" :class="{ live: friend.nowPlaying }">
-                    <span v-if="friend.nowPlaying" class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
-                    <template v-else>{{ playedAway(lastActiveAt(friend), now) }}</template>
-                  </span>
+            <section v-if="live.length" class="group live" aria-labelledby="friends-live">
+              <h2 id="friends-live">Listening Now</h2>
+              <ul class="grid">
+                <li v-for="friend in live" :key="friend.userId" class="fr" :class="{ along: isAlong(friend) }">
+                  <div class="art">
+                    <!-- The cover opens the song like its title does, so only the title is a tab stop -->
+                    <router-link class="cover-link" :to="pieceRoute(friend.nowPlaying.musicPiece)" tabindex="-1" aria-hidden="true">
+                      <img v-if="friend.nowPlaying.musicPiece.coverUrl" class="cover" :src="resolveCoverURL(friend.nowPlaying.musicPiece.coverUrl)" alt="" loading="lazy" />
+                      <span v-else class="cover cover-empty">
+                        <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+                      </span>
+                    </router-link>
+                    <span class="when"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>Listening Now</span>
+                  </div>
+
+                  <div class="who">
+                    <router-link class="av-wrap" :to="profileRoute(friend)" tabindex="-1" aria-hidden="true">
+                      <img v-if="friend.pfpUrl" class="av" :src="resolveCoverURL(friend.pfpUrl)" alt="" loading="lazy" />
+                      <span v-else class="av">{{ initial(friend) }}</span>
+                      <span v-if="friend.isOnline" class="dot"></span>
+                    </router-link>
+                    <router-link class="name" :to="profileRoute(friend)" :title="friend.username">{{ friend.username }}</router-link>
+                  </div>
+                  <span class="sr-only status">{{ friendStatus(friend, now) }}</span>
+
+                  <div class="song">
+                    <p class="track">
+                      <router-link class="ti" :to="pieceRoute(friend.nowPlaying.musicPiece)" :title="friend.nowPlaying.musicPiece.name">{{ friend.nowPlaying.musicPiece.name }}</router-link>
+                      <router-link
+                        v-if="friend.nowPlaying.musicPiece.artistSummary?.artistId"
+                        class="ar"
+                        :to="{ name: 'Artist', params: { artistId: friend.nowPlaying.musicPiece.artistSummary.artistId } }"
+                        :title="artistName(friend.nowPlaying)"
+                      >{{ artistName(friend.nowPlaying) }}</router-link>
+                    </p>
+                  </div>
+
+                  <div v-if="isAlong(friend)" class="act">
+                    <span class="badge">You're Listening Along</span>
+                  </div>
+                  <div v-else-if="along.isListeningToYou(friend)" class="act">
+                    <span class="badge">Listening Along with You</span>
+                  </div>
+                  <div v-else-if="friend.canListenAlong" class="act">
+                    <button
+                      type="button"
+                      class="btn secondary small"
+                      :aria-label="`Listen Along with ${friend.username}`"
+                      @click="along.start(friend)"
+                    >Listen Along</button>
+                  </div>
+                </li>
+              </ul>
+            </section>
+
+            <FriendFeed v-if="list.items.length" :items="feed" :online="online" :now="now" :spotlight="!live.length" />
+            <FriendSuggestions @followed="load()" />
+            <button v-if="list.items.length < list.total" type="button" class="btn secondary more" :disabled="list.loadingMore" @click="loadMore()">
+              {{ list.loadingMore ? 'Loading…' : 'Show more friends' }}
+            </button>
+          </div>
+
+          <aside v-if="quiet.length" class="group quiet" aria-labelledby="friends-quiet">
+            <h2 id="friends-quiet">No Plays Yet</h2>
+            <ul class="grid">
+              <li v-for="friend in quiet" :key="friend.userId" class="fr">
+                <div class="who">
+                  <router-link class="av-wrap" :to="profileRoute(friend)" tabindex="-1" aria-hidden="true">
+                    <img v-if="friend.pfpUrl" class="av" :src="resolveCoverURL(friend.pfpUrl)" alt="" loading="lazy" />
+                    <span v-else class="av">{{ initial(friend) }}</span>
+                    <span v-if="friend.isOnline" class="dot"></span>
+                  </router-link>
+                  <router-link class="name" :to="profileRoute(friend)" :title="friend.username">{{ friend.username }}</router-link>
                 </div>
                 <span class="sr-only status">{{ friendStatus(friend, now) }}</span>
-
-                <template v-if="songOf(friend)">
-                  <p class="track">
-                    <router-link class="ti" :class="{ on: isCurrent(songOf(friend)) }" :to="{ name: 'Piece', params: { musicPieceId: songOf(friend).musicPieceId } }" :title="songOf(friend).name">{{ songOf(friend).name }}</router-link>
-                    <span v-if="songOf(friend).artistSummary?.artistId" class="dot-sep" aria-hidden="true">•</span>
-                    <router-link
-                      v-if="songOf(friend).artistSummary?.artistId"
-                      class="ar"
-                      :to="{ name: 'Artist', params: { artistId: songOf(friend).artistSummary.artistId } }"
-                    >{{ songOf(friend).artistSummary.artistName }}</router-link>
-                  </p>
-                  <p v-if="songOf(friend).album?.albumName || friend.nowPlaying" class="ctx">
-                    <svg class="ctx-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-                    <span class="ctx-text">{{ songOf(friend).album?.albumName || 'Listening Now' }}</span>
-                  </p>
-                </template>
-                <p v-else class="track none">No plays yet</p>
-                <div v-if="isAlong(friend)" class="act">
-                  <span class="badge">You're Listening Along</span>
-                </div>
-                <div v-else-if="along.isListeningToYou(friend)" class="act">
-                  <span class="badge">Listening Along with You</span>
-                </div>
-                <div v-else-if="friend.nowPlaying && friend.canListenAlong" class="act">
-                  <button
-                    type="button"
-                    class="btn secondary small"
-                    :aria-label="`Listen Along with ${friend.username}`"
-                    @click="along.start(friend)"
-                  >Listen Along</button>
-                </div>
-              </div>
-
-            </li>
-          </ol>
-          <button v-if="list.items.length < list.total" type="button" class="btn secondary more" :disabled="list.loadingMore" @click="loadMore()">
-            {{ list.loadingMore ? 'Loading…' : 'Show more' }}
-          </button>
-        </template>
+              </li>
+            </ul>
+          </aside>
+        </div>
       </div>
     </main>
     <AppFooter />
@@ -105,18 +131,18 @@ import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FindPeople from '@/components/FindPeople.vue'
+import FriendFeed from '@/components/FriendFeed.vue'
+import FriendSuggestions from '@/components/FriendSuggestions.vue'
 import { resolveCoverURL } from '@/utils/display.js'
-import { FRIENDS_PAGE, fetchFriends, fetchFriendsUpTo, friendStatus, lastActiveAt, playedAway, sortFriends, uniqueFriends } from '@/utils/friends.js'
+import { FRIENDS_PAGE, fetchFriendActivity, fetchFriends, fetchFriendsUpTo, friendStatus, mergeActivity, sortFriends, uniqueFriends } from '@/utils/friends.js'
 import { useEventsStore } from '@/stores/events.js'
 import { useListenAlongStore } from '@/stores/listenAlong.js'
-import { useMusicStore } from '@/stores/music.js'
 
-// /friends: people you follow who follow you back (GET /api/users/me/friends), online ones first, then by their latest
-// listen. Each row shows what they're playing now, or else the last song they played; the cover plays it. Listen Along
-// follows a friend who's listening (stores/listenAlong.js). The `friends` event replaces a friend's row as it changes;
-// the whole list is read again on coming back to the tab
+// /friends: people you follow who follow you back (GET /api/users/me/friends). Big cards for those listening now,
+// then what friends have been playing (the newest one shown big when nobody is listening), people with similar taste,
+// and friends with no plays down the side. Listen Along follows a friend who's listening (stores/listenAlong.js). The
+// `friends` event replaces a friend's row as it changes; everything is read again on coming back to the tab
 const NOW_TICK_MS = 30_000
-const musicStore = useMusicStore()
 const events = useEventsStore()
 const along = useListenAlongStore()
 
@@ -132,8 +158,24 @@ watch(() => events.friendChange, (changed) => {
 const countText = computed(() => {
   if (list.loading && !list.items.length) return 'Loading your friends…'
   if (!list.total) return 'People you follow who follow you back.'
-  return list.total === 1 ? '1 friend' : `${list.total} friends`
+  const friends = list.total === 1 ? '1 friend' : `${list.total} friends`
+  return live.value.length ? `${friends} · ${live.value.length} listening now` : friends
 })
+
+const live = computed(() => list.items.filter((friend) => friend.nowPlaying))
+const quiet = computed(() => list.items.filter((friend) => !friend.nowPlaying && !friend.lastPlayed))
+const online = computed(() => new Set(list.items.filter((friend) => friend.isOnline).map((friend) => friend.userId)))
+const activity = ref([])
+const feed = computed(() => mergeActivity(activity.value, list.items))
+
+// On failure the feed still has each friend's last play
+async function loadActivity() {
+  try {
+    activity.value = (await fetchFriendActivity())?.activity ?? []
+  } catch {
+    // Keeps what it had
+  }
+}
 
 let loadId = 0
 async function load(count = Math.max(FRIENDS_PAGE, list.items.length)) {
@@ -146,6 +188,7 @@ async function load(count = Math.max(FRIENDS_PAGE, list.items.length)) {
     list.total = response.totalResults
     list.error = ''
     now.value = Date.now()
+    loadActivity()
   } catch (err) {
     if (err.sessionEnded || id !== loadId) return
     // A failed refresh keeps the list it had
@@ -170,8 +213,8 @@ async function loadMore() {
   }
 }
 
-function songOf(friend) {
-  return (friend.nowPlaying ?? friend.lastPlayed)?.musicPiece ?? null
+function pieceRoute(piece) {
+  return { name: 'Piece', params: { musicPieceId: piece.musicPieceId } }
 }
 
 function artistName(listen) {
@@ -189,12 +232,6 @@ function profileRoute(friend) {
 function isAlong(friend) {
   return along.friend?.userId === friend.userId
 }
-
-function isCurrent(piece) {
-  return Boolean(piece?.musicPieceId) && musicStore.currentMusicPiece?.uuid === piece.musicPieceId
-}
-
-// Playing a song yourself from the song's page ends Listen Along, like anywhere else in the app
 
 let timer = null
 function onVisibility() {
@@ -215,57 +252,87 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .wrap { padding: var(--space-8) var(--page-gutter); width: 100%; }
-.inner { margin: 0 auto; max-width: 960px; }
-.head { margin-bottom: var(--space-6); }
+.inner { margin: 0 auto; max-width: 1040px; }
+.head { align-items: flex-start; display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); justify-content: space-between; margin-bottom: var(--space-6); }
+.head-text { min-width: 0; }
 h1 { font: 700 28px/34px var(--font-sans); margin: 0 0 var(--space-1); }
+h2 { font: 700 20px/28px var(--font-sans); margin: 0 0 var(--space-3); }
 .meta { color: var(--ink-muted); font: 500 14px/20px var(--font-sans); margin: 0; }
+/* The search sits beside the title: its heading stays for screen readers, and its hint shows once something is typed */
+.head-find { margin: 0; width: 320px; }
+.head-find :deep(h2) { clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+.head-find :deep(input:placeholder-shown + .hint) { display: none; }
 .sr-only { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 .btn.small { font-size: 14px; padding: 6px 12px; }
 
 .along-bar { align-items: center; background: var(--surface-alt); border-radius: var(--radius-md); display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); }
 .along-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.along-title { font: 600 15px/22px var(--font-sans); }
+.along-title { font: 600 15px/22px var(--font-sans); overflow-wrap: anywhere; }
 .along-sub { color: var(--ink-muted); font: 500 14px/20px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.friends { border-top: 1px solid var(--line); list-style: none; margin: 0; padding: 0; }
-.fr { align-items: start; border-bottom: 1px solid var(--line); display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: 48px minmax(0, 1fr); padding: var(--space-4) var(--space-3); transition: background var(--dur-fast) var(--ease); }
-.fr.along { background: var(--purple-soft); }
-.av-wrap { display: block; height: 48px; position: relative; text-decoration: none; width: 48px; }
-.av { align-items: center; background: var(--primary); border-radius: var(--radius-pill); color: var(--on-primary); display: flex; font: 700 18px/1 var(--font-sans); height: 48px; justify-content: center; object-fit: cover; width: 48px; }
-.av.small { flex: none; font-size: 14px; height: 36px; width: 36px; }
-.dot { background: var(--link); border: 2px solid var(--surface); border-radius: var(--radius-pill); bottom: 0; height: 14px; position: absolute; right: 0; width: 14px; }
-.fr.along .dot { border-color: var(--purple-soft); }
-.body { display: flex; flex-direction: column; min-width: 0; }
-.line { align-items: baseline; display: flex; gap: var(--space-3); justify-content: space-between; min-width: 0; }
-.name { color: var(--ink); font: 700 16px/24px var(--font-sans); min-width: 0; overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.cols { align-items: start; display: grid; gap: var(--space-8); grid-template-columns: minmax(0, 1fr); }
+.cols.split { grid-template-columns: minmax(0, 1fr) 220px; }
+.col { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.grid { display: grid; gap: var(--space-4); list-style: none; margin: 0; padding: 0; }
+.fr { display: flex; flex-direction: column; min-width: 0; }
+.art { aspect-ratio: 1; position: relative; }
+.cover-link { display: block; height: 100%; }
+.cover-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.cover { display: block; height: 100%; object-fit: cover; width: 100%; }
+.cover-empty { align-items: center; background: var(--surface-alt); color: var(--ink-muted); display: flex; justify-content: center; }
+.cover-empty svg { fill: none; height: 48px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.5; width: 48px; }
+
+.who { align-items: center; display: flex; gap: var(--space-2); min-width: 0; }
+.av-wrap { display: block; flex: none; height: 36px; position: relative; text-decoration: none; width: 36px; }
+.av { align-items: center; background: var(--primary); border-radius: var(--radius-pill); color: var(--on-primary); display: flex; font: 700 14px/1 var(--font-sans); height: 100%; justify-content: center; object-fit: cover; width: 100%; }
+.av.small { flex: none; height: 36px; width: 36px; }
+.dot { background: var(--link); border: 2px solid var(--surface); border-radius: var(--radius-pill); bottom: -2px; height: 12px; position: absolute; right: -2px; width: 12px; box-sizing: border-box; }
+.name { color: var(--ink); font: 700 15px/22px var(--font-sans); min-width: 0; overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .name:hover { color: var(--link); text-decoration: underline; }
-.when { color: var(--ink-muted); flex: none; font: 500 14px/20px var(--font-sans); white-space: nowrap; }
-.when.live { color: var(--link); }
-.track { align-items: baseline; color: var(--ink-muted); display: flex; font: 500 14px/20px var(--font-sans); gap: var(--space-2); margin: 0; min-width: 0; }
-.track.none { font-style: normal; }
-.eq { align-items: flex-end; display: inline-flex; flex: none; gap: 2px; height: 12px; width: 14px; }
+.name:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.song { min-width: 0; }
+.track { display: flex; flex-direction: column; font: 500 14px/20px var(--font-sans); margin: 0; min-width: 0; }
+.ti, .ar { max-width: 100%; overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.ti:hover, .ar:hover { text-decoration: underline; }
+.act { align-items: center; display: flex; }
+.badge { background: var(--purple-soft); border-radius: var(--radius-pill); color: var(--link); font: 600 13px/20px var(--font-sans); padding: 2px var(--space-3); }
+
+/* Listening now: a big cover with the song across the bottom of it, and who underneath */
+.live .grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.live .fr { background: var(--surface-alt); border-radius: var(--radius-md); overflow: hidden; position: relative; }
+.live .fr.along { box-shadow: 0 0 0 2px var(--link); }
+.live .song { align-self: stretch; background: var(--scrim); color: var(--white); margin-top: calc(-1 * var(--song-height)); min-height: var(--song-height); padding: var(--space-3) var(--space-4); position: relative; }
+.live .fr { --song-height: 72px; }
+.live .track { align-items: flex-start; }
+.live .ti { color: var(--white); font: 700 18px/26px var(--font-sans); }
+.live .ar { color: var(--white); opacity: 0.85; }
+.live .ti:focus-visible, .live .ar:focus-visible { outline-color: var(--white); }
+.live .when { align-items: center; background: var(--scrim); border-radius: var(--radius-pill); color: var(--white); display: flex; font: 600 12px/16px var(--font-sans); gap: var(--space-2); left: var(--space-3); padding: var(--space-1) var(--space-3); pointer-events: none; position: absolute; top: var(--space-3); }
+/* Name and button share a line while they fit; a long name or badge drops the button to its own */
+.live .fr { align-content: start; flex-direction: row; flex-wrap: wrap; padding-bottom: var(--space-3); }
+.live .art, .live .song { flex: 0 0 100%; }
+.live .who { flex: 1 0 auto; max-width: 100%; order: 1; padding: var(--space-3) var(--space-3) 0; }
+.live .act { flex: none; margin-left: auto; order: 2; padding: var(--space-3) var(--space-3) 0; }
+.live .dot { border-color: var(--surface-alt); }
+
+/* No plays yet: names down the side */
+.quiet .grid { display: flex; flex-direction: column; gap: var(--space-3); }
+.quiet .fr { min-width: 0; }
+
+.eq { align-items: flex-end; display: inline-flex; flex: none; gap: 2px; height: 10px; }
 .eq i { animation: eq 900ms var(--ease) infinite alternate; background: currentColor; border-radius: 1px; display: block; height: 100%; transform-origin: bottom; width: 3px; }
 .eq i:nth-child(2) { animation-delay: -300ms; }
 .eq i:nth-child(3) { animation-delay: -600ms; }
 @keyframes eq { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .eq i { animation: none; } }
-
-.ti { color: var(--ink-muted); flex: 0 1 auto; min-width: 0; overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.ti:hover, .ar:hover { color: var(--link); text-decoration: underline; }
-.ti.on { color: var(--link); }
-.ar { color: var(--ink-muted); flex: 0 1 auto; min-width: 0; overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.dot-sep { flex: none; }
-.ti:focus-visible, .ar:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-/* The third line says which album it's from, or that they're listening now */
-.ctx { align-items: center; color: var(--ink-muted); display: flex; font: 500 14px/20px var(--font-sans); gap: var(--space-1); margin: 0; max-width: 100%; }
-.ctx-icon { fill: none; flex: none; height: 14px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; width: 14px; }
-.ctx-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.act { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
-.badge { background: var(--purple-soft); border-radius: var(--radius-pill); color: var(--link); font: 600 13px/20px var(--font-sans); padding: 2px var(--space-3); }
-.fr.along .badge { background: var(--surface); }
-.more { display: flex; margin: var(--space-6) auto 0; }
+.more { align-self: center; }
 
 @media (max-width: 720px) {
-  .fr { gap: var(--space-3); grid-template-columns: 48px minmax(0, 1fr); padding: var(--space-4) 0; }
+  .head-find { width: 100%; }
+  .cols.split { grid-template-columns: minmax(0, 1fr); }
+  /* Swipe through who's listening; the next card peeks in */
+  .live .grid { display: flex; overflow-x: auto; padding: 2px; scroll-snap-type: x mandatory; }
+  .live .fr { flex: 0 0 min(78%, 300px); scroll-snap-align: start; }
 }
 </style>

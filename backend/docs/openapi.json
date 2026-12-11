@@ -6183,6 +6183,100 @@
         } ]
       }
     },
+    "/api/users/me/friends/activity" : {
+      "get" : {
+        "tags" : [ "user-controller" ],
+        "summary" : "List what the caller's friends have been playing",
+        "description" : "The latest counted plays by the caller's friends, newest first: several per friend, unlike\n`lastPlayed` in `GET /api/users/me/friends`. A friend who plays a piece again moves it up rather\nthan adding it twice. Only public pieces are shown, and nothing from a friend whose\n`listeningVisibility` is `NO_ONE`. Query param: `limit` (1 to 50, default 20). No paging.\n",
+        "operationId" : "retrieveFriendActivity",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "Plays to return, 1 to 50",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          },
+          "example" : 20
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK; `activity` is empty if there's nothing to show",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FriendActivityResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "limit outside 1 to 50 (code INVALID_LIMIT)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Missing or invalid token (code INVALID_TOKEN)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Account has not finished onboarding (code ONBOARDING_INCOMPLETE)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests from this IP (code RATE_LIMITED). Rate limit: 120 requests per minute per IP, shared by all other endpoints; short bursts are fine. Wait `Retry-After` seconds before retrying.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request is allowed",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unexpected server error (code INTERNAL_ERROR)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuxServerError"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    },
     "/api/users/me/events" : {
       "get" : {
         "tags" : [ "user-controller" ],
@@ -10229,6 +10323,44 @@
             "description" : "This page of friends, in order",
             "items" : {
               "$ref" : "#/components/schemas/Friend"
+            }
+          }
+        }
+      },
+      "FriendActivity" : {
+        "type" : "object",
+        "description" : "One piece a friend played",
+        "properties" : {
+          "userId" : {
+            "type" : "string",
+            "description" : "Public id of the friend",
+            "example" : "u_41x9Rb"
+          },
+          "username" : {
+            "type" : "string",
+            "description" : "Their username",
+            "example" : "justin"
+          },
+          "pfpUrl" : {
+            "type" : "string",
+            "description" : "Their profile picture URL",
+            "example" : "https://aux.justinabruinsma.com/pfp/3f2b8c1e-8d4a-4c6e-9a51-2f0d7b9e6c11.webp"
+          },
+          "listen" : {
+            "$ref" : "#/components/schemas/FriendListen",
+            "description" : "What they played, and when the counted play was recorded"
+          }
+        }
+      },
+      "FriendActivityResponse" : {
+        "type" : "object",
+        "description" : "What the caller's friends have been playing",
+        "properties" : {
+          "activity" : {
+            "type" : "array",
+            "description" : "Newest first",
+            "items" : {
+              "$ref" : "#/components/schemas/FriendActivity"
             }
           }
         }

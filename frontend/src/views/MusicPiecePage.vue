@@ -123,7 +123,7 @@ import { useMusicStore } from '@/stores/music.js'
 import { useUserStore } from '@/stores/user.js'
 import { useNotificationStore } from '@/stores/notification.js'
 
-// GET /api/music-pieces/{musicPieceId}: one song's page, laid out like the playlist page's head (mockups/piece-page.html).
+// GET /api/music-pieces/{musicPieceId}: one song's page, laid out like the playlist page's head.
 // Anyone can view a public song; your own private ones show to you with a Private badge. Play plays it on its own.
 // Favoriting needs an account, and the uploader can edit it here as on My uploads
 const route = useRoute()

@@ -1,7 +1,7 @@
 import { fetchAPI } from '@/utils/api.js'
 import { API_BASE_URL } from '@/utils/variables.js'
 
-// Fewer results than this fill the first ring with repeats, so Discover shows the "upload more" state instead
+// Fewer matches than this would fill the first ring with repeats, so Discover adds this week's popular songs
 export const MIN_RESULTS = 8
 
 // { musicPieces: [MusicPieceOverview] }: up to 100 public pieces like the seed, best match first. 404

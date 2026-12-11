@@ -3,16 +3,20 @@
     <div class="topin">
       <router-link class="logo" :to="loggedIn ? { name: 'Dashboard' } : '/'">Aux</router-link>
 
-      <nav v-if="loggedIn && userStore.onboarded" aria-label="Main">
+      <!-- In the header on desktop, a tab bar along the bottom on phones. Guests are sent to log in -->
+      <nav v-if="!loggedIn || userStore.onboarded" class="tab-bar" aria-label="Main">
         <router-link
-          v-for="item in MEMBER_NAV"
-          :key="item"
-          :to="`/${item.toLowerCase()}`"
-          :class="{ active: route.name === item || route.meta?.nav === item }"
-        >{{ item }}</router-link>
-      </nav>
-      <nav v-else-if="!loggedIn" aria-label="Main">
-        <router-link v-for="item in GUEST_NAV" :key="item" to="/login">{{ item }}</router-link>
+          v-for="item in NAV"
+          :key="item.name"
+          :to="loggedIn ? `/${item.name.toLowerCase()}` : '/login'"
+          :class="{ active: loggedIn && (route.name === item.name || route.meta?.nav === item.name) }"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path :d="item.icon" />
+          </svg>
+          {{ item.name }}
+        </router-link>
       </nav>
 
       <div class="actions">
@@ -65,8 +69,14 @@ import { useMusicStore } from '@/stores/music.js'
 import { resolveCoverURL } from '@/utils/display.js'
 import { rerouteToPublicProfile, rerouteToSettings } from '@/utils/reroutes.js'
 
-const GUEST_NAV = ['Music', 'Discover', 'Explore', 'Friends', 'Charts']
-const MEMBER_NAV = ['Music', 'Discover', 'Explore', 'Friends', 'Charts']
+// Icons are Lucide outlines, each as one path
+const NAV = [
+  { name: 'Music', icon: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' },
+  { name: 'Discover', icon: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3z' },
+  { name: 'Explore', icon: 'M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM21 21l-4.3-4.3' },
+  { name: 'Friends', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8' },
+  { name: 'Charts', icon: 'M6 20v-6M12 20V4M18 20V10' },
+]
 
 const route = useRoute()
 const router = useRouter()
@@ -92,18 +102,18 @@ async function logOut() {
 
 <style scoped>
 .top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
-.topin { min-height: calc(var(--header-height) - 1px); display: flex; align-items: center; gap: var(--space-6); padding: var(--space-3) var(--page-gutter); }
-.logo { margin-right: auto; font: 800 24px/1 var(--font-sans); color: var(--primary); letter-spacing: -0.02em; text-decoration: none; }
+.topin { align-items: center; display: flex; gap: var(--space-6); min-height: calc(var(--header-height) - 1px); padding: var(--space-3) var(--page-gutter); }
+.logo { color: var(--primary); font: 800 24px/1 var(--font-sans); letter-spacing: -0.02em; margin-right: auto; text-decoration: none; }
 [data-theme='dark'] .logo { color: var(--link); }
-nav { display: flex; gap: var(--space-4); overflow-x: auto; }
-nav a { color: var(--ink-muted); font: 600 14px/20px var(--font-sans); padding: var(--space-2) 0; position: relative; text-decoration: none; white-space: nowrap; }
+nav { align-self: stretch; display: flex; gap: var(--space-6); margin: calc(-1 * var(--space-3)) 0; }
+nav a { align-items: center; color: var(--ink-muted); display: flex; font: 600 14px/20px var(--font-sans); gap: var(--space-2); position: relative; text-decoration: none; white-space: nowrap; }
 /* The bar under a link grows from its middle outwards, slowly */
 nav a::after { background: var(--primary); bottom: 0; content: ''; height: 3px; left: 0; position: absolute; right: 0; transform: scaleX(0); transform-origin: center; transition: transform 700ms var(--ease); }
 nav a:hover { color: var(--ink); }
 nav a:hover::after, nav a.active::after { transform: scaleX(1); }
 nav a.active { color: var(--link); }
-nav a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.actions { display: flex; align-items: center; gap: var(--space-2); padding-left: var(--space-4); border-left: 1px solid var(--line); }
+nav a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.actions { align-items: center; border-left: 1px solid var(--line); display: flex; gap: var(--space-2); padding-left: var(--space-4); }
 .icon-link { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-pill); color: var(--ink-muted); }
 .icon-link:hover { color: var(--ink); background: var(--surface-alt); }
 .icon-link.active { color: var(--link); }
@@ -114,9 +124,16 @@ nav a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px;
 @media (prefers-reduced-motion: reduce) {
   nav a::after { transition: none; }
 }
+/* No room for the icons beside the labels in a narrow window */
+@media (min-width: 721px) and (max-width: 920px) {
+  .topin, nav { gap: var(--space-4); }
+  nav svg { display: none; }
+}
 @media (max-width: 720px) {
-  .topin { min-height: 0; gap: var(--space-3); flex-wrap: wrap; }
-  nav { order: 3; flex-basis: 100%; gap: var(--space-4); }
-  .actions { padding-left: 0; border-left: 0; }
+  .topin { gap: var(--space-3); min-height: 0; }
+  nav { background: var(--surface); border-top: 1px solid var(--line); bottom: 0; display: grid; gap: 0; grid-template-columns: repeat(5, 1fr); height: var(--tab-bar-space); left: 0; margin: 0; padding-bottom: env(safe-area-inset-bottom, 0px); position: fixed; right: 0; }
+  nav a { flex-direction: column; font: 600 12px/16px var(--font-sans); gap: var(--space-1); justify-content: center; }
+  nav a::after { display: none; }
+  .actions { border-left: 0; padding-left: 0; }
 }
 </style>
